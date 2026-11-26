@@ -1,0 +1,6 @@
+{
+  "name": "StockFlow",
+  "description": "Sistem informasi manajemen distribusi dan persediaan barang berbasis web dengan dashboard analitik untuk perusahaan distributor dan grosir.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
