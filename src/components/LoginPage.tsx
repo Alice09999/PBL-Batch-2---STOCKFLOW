@@ -11,26 +11,35 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { USER_ACCOUNTS } from '../data/mockData';
+import { api, ApiUser } from '../lib/api';
 import { UserAccount } from '../types/stockflow';
 
 interface LoginPageProps {
-  onLoginSuccess: (user: UserAccount, rememberMe: boolean) => void;
+  onLoginSuccess: (apiUser: ApiUser, token: string, rememberMe: boolean) => void;
 }
 
 const WAREHOUSE_HERO_IMAGE = '/src/assets/images/stockflow_warehouse_hero_1795700037219.jpg';
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState(USER_ACCOUNTS[0].email);
-  const [password, setPassword] = useState(USER_ACCOUNTS[0].password);
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedDemoId, setSelectedDemoId] = useState<string>(USER_ACCOUNTS[0].id);
   const [imageError, setImageError] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetToken, setResetToken] = useState('');
+  const [newResetPassword, setNewResetPassword] = useState('');
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [requires2fa, setRequires2fa] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
 
   const selectedAccount = USER_ACCOUNTS.find((acc) => acc.id === selectedDemoId) ?? USER_ACCOUNTS[0];
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(null);
 
@@ -40,33 +49,59 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       return;
     }
 
-    const matchedUser = USER_ACCOUNTS.find(
-      (acc) => acc.email.toLowerCase() === normalizedEmail && acc.password === password
-    );
-
-    if (!matchedUser) {
+    setSubmitting(true);
+    try {
+      const res = await api.login(normalizedEmail, password, requires2fa ? otpCode.trim() : undefined);
+      if (res.requires_2fa) {
+        setRequires2fa(true);
+        setDevOtpHint(res.dev_otp_code ?? null);
+        setErrorMessage(null);
+        return;
+      }
+      if (res.user && res.token) {
+        onLoginSuccess(res.user, res.token, rememberMe);
+      }
+    } catch (err) {
       setErrorMessage(
-        'Email atau kata sandi tidak cocok. Periksa kembali kredensial atau pilih salah satu akun peran di bawah.'
+        err instanceof Error
+          ? err.message
+          : 'Gagal terhubung ke server otentikasi Laravel.'
       );
-      return;
+    } finally {
+      setSubmitting(false);
     }
-
-    onLoginSuccess(matchedUser, rememberMe);
   };
 
   const handleSelectRole = (account: UserAccount) => {
     setSelectedDemoId(account.id);
     setEmail(account.email);
-    setPassword(account.password);
     setErrorMessage(null);
   };
 
-  const handleQuickLogin = (account: UserAccount) => {
+  const handleQuickLogin = async (account: UserAccount) => {
     setSelectedDemoId(account.id);
     setEmail(account.email);
-    setPassword(account.password);
     setErrorMessage(null);
-    onLoginSuccess(account, rememberMe);
+    if (!password) {
+      setErrorMessage('Masukkan kata sandi terlebih dahulu (Demo: Password123) untuk verifikasi server.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await api.login(account.email, password);
+      if (res.requires_2fa) {
+        setRequires2fa(true);
+        setDevOtpHint(res.dev_otp_code ?? null);
+        return;
+      }
+      if (res.user && res.token) {
+        onLoginSuccess(res.user, res.token, rememberMe);
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Login gagal.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -191,7 +226,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
                   Kata Sandi
                 </label>
-                <span className="text-xs text-slate-500 font-mono">Demo: Password123</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetMode((v) => !v);
+                    setErrorMessage(null);
+                    setResetMessage(null);
+                  }}
+                  className="text-xs font-medium text-blue-700 hover:underline"
+                >
+                  {resetMode ? 'Kembali ke Login' : 'Lupa kata sandi?'}
+                </button>
               </div>
               <div className="relative">
                 <Lock
@@ -222,6 +267,29 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               </div>
             </div>
 
+            {requires2fa && (
+              <div className="space-y-1.5 rounded-lg border border-blue-200 bg-blue-50 p-3">
+                <label htmlFor="login-otp" className="block text-xs font-semibold text-blue-900">
+                  Verifikasi 2 Langkah (Kode OTP 6 Digit)
+                </label>
+                <input
+                  id="login-otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  placeholder="Masukkan 6 digit kode OTP"
+                  className="w-full h-10 rounded-lg border border-blue-300 bg-white px-3 font-mono text-sm tracking-widest text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+                {devOtpHint && (
+                  <p className="text-[11px] font-mono text-blue-800">
+                    Kode OTP Demo: <strong>{devOtpHint}</strong>
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-1">
               <label className="inline-flex items-center gap-2.5 text-sm text-slate-600 cursor-pointer select-none">
                 <input
@@ -239,12 +307,79 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
             <button
               type="submit"
-              className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap"
+              disabled={submitting}
+              className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap"
             >
-              <span>Masuk ke Dashboard</span>
+              <span>{submitting ? 'Memverifikasi...' : 'Masuk ke Dashboard'}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
+
+          {/* Forgot / Reset Password Panel */}
+          {resetMode && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-4 space-y-3 text-xs">
+              <p className="font-semibold text-blue-900">
+                Reset Kata Sandi (Token Sekali Pakai · Berlaku 15 Menit)
+              </p>
+              {resetMessage && (
+                <p className="rounded bg-emerald-100 text-emerald-800 px-3 py-2">{resetMessage}</p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setErrorMessage(null);
+                    setResetMessage(null);
+                    try {
+                      const res = await api.forgotPassword(email);
+                      if (res.dev_reset_token) {
+                        setResetToken(res.dev_reset_token);
+                      }
+                      setResetMessage(res.message);
+                    } catch (err) {
+                      setErrorMessage(err instanceof Error ? err.message : 'Gagal meminta token.');
+                    }
+                  }}
+                  className="rounded-lg bg-blue-700 px-3 py-1.5 font-semibold text-white hover:bg-blue-800"
+                >
+                  Minta Token Reset
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  value={resetToken}
+                  onChange={(e) => setResetToken(e.target.value)}
+                  placeholder="Token reset..."
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-mono"
+                />
+                <input
+                  type="password"
+                  value={newResetPassword}
+                  onChange={(e) => setNewResetPassword(e.target.value)}
+                  placeholder="Password baru (min 8, A-Z, a-z, 0-9)"
+                  className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  setErrorMessage(null);
+                  setResetMessage(null);
+                  try {
+                    const res = await api.resetPasswordWithToken(email, resetToken, newResetPassword);
+                    setResetMessage(res.message);
+                    setPassword(newResetPassword);
+                    setResetMode(false);
+                  } catch (err) {
+                    setErrorMessage(err instanceof Error ? err.message : 'Gagal mereset kata sandi.');
+                  }
+                }}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+              >
+                Simpan Kata Sandi Baru
+              </button>
+            </div>
+          )}
 
           {/* Role Simulation Switcher */}
           <div className="border-t border-slate-200 pt-6 space-y-3.5">

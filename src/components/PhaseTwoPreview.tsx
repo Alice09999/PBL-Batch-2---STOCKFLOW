@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, CheckCircle2, Eye, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, Lock } from 'lucide-react';
 import { MODULES, USER_ACCOUNTS } from '../data/mockData';
 import { AccessLevel, ModuleId, UserAccount } from '../types/stockflow';
 
@@ -7,7 +7,6 @@ interface PhaseTwoPreviewProps {
   moduleId: ModuleId;
   currentUser: UserAccount;
   onBackToDashboard: () => void;
-  onOpenRoleMatrix: () => void;
 }
 
 const ACCESS_DETAILS: Record<
@@ -38,7 +37,6 @@ export const PhaseTwoPreview: React.FC<PhaseTwoPreviewProps> = ({
   moduleId,
   currentUser,
   onBackToDashboard,
-  onOpenRoleMatrix,
 }) => {
   const mod = MODULES.find((m) => m.id === moduleId) ?? MODULES[1];
   const userAccess = mod.accessByRole[currentUser.role];
@@ -110,14 +108,6 @@ export const PhaseTwoPreview: React.FC<PhaseTwoPreviewProps> = ({
             <h3 className="text-xs font-semibold text-slate-700">
               Otorisasi Lintas Peran pada Modul {mod.label}
             </h3>
-            <button
-              type="button"
-              onClick={onOpenRoleMatrix}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 hover:text-blue-800 hover:underline"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Lihat Matriks Lengkap</span>
-            </button>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">

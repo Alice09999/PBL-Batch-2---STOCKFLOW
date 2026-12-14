@@ -15,6 +15,40 @@ const ACCESS_LABEL: Record<AccessLevel, string> = {
   none: 'Terkunci',
 };
 
+const GOVERNANCE_ROWS: Array<{
+  id: string;
+  label: string;
+  group: string;
+  accessByRole: Record<UserRole, AccessLevel>;
+}> = [
+  {
+    id: 'audit',
+    label: 'Audit Trail (Hash-Chained)',
+    group: 'Keamanan & Kepatuhan',
+    accessByRole: {
+      [UserRole.SUPER_ADMIN]: 'full',
+      [UserRole.OWNER]: 'view',
+      [UserRole.ADMIN_GUDANG]: 'none',
+      [UserRole.PURCHASING]: 'none',
+      [UserRole.SALES]: 'none',
+      [UserRole.FINANCE]: 'view',
+    },
+  },
+  {
+    id: 'backup',
+    label: 'Backup & Pemulihan Bencana',
+    group: 'Keamanan & Kepatuhan',
+    accessByRole: {
+      [UserRole.SUPER_ADMIN]: 'full',
+      [UserRole.OWNER]: 'view',
+      [UserRole.ADMIN_GUDANG]: 'none',
+      [UserRole.PURCHASING]: 'none',
+      [UserRole.SALES]: 'none',
+      [UserRole.FINANCE]: 'none',
+    },
+  },
+];
+
 export const RoleMatrixModal: React.FC<RoleMatrixModalProps> = ({
   open,
   currentRole,
@@ -105,6 +139,43 @@ export const RoleMatrixModal: React.FC<RoleMatrixModalProps> = ({
                   </td>
                   {USER_ACCOUNTS.map((acc) => {
                     const access = mod.accessByRole[acc.role];
+                    const isCurrent = acc.role === currentRole;
+                    return (
+                      <td
+                        key={acc.role}
+                        className={`py-2.5 px-3 text-center ${isCurrent ? 'bg-blue-50/35' : ''}`}
+                      >
+                        <span
+                          className={`inline-flex items-center justify-center gap-1 font-medium ${
+                            access === 'full'
+                              ? 'text-emerald-700'
+                              : access === 'view'
+                              ? 'text-blue-700'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {access === 'full' ? (
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : access === 'view' ? (
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          <span>{ACCESS_LABEL[access]}</span>
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+              {GOVERNANCE_ROWS.map((gov) => (
+                <tr key={gov.id} className="bg-slate-50/40 hover:bg-slate-50">
+                  <td className="py-2.5 px-6">
+                    <div className="font-medium text-slate-900">{gov.label}</div>
+                    <div className="text-[11px] text-slate-500">{gov.group} · Aktif</div>
+                  </td>
+                  {USER_ACCOUNTS.map((acc) => {
+                    const access = gov.accessByRole[acc.role];
                     const isCurrent = acc.role === currentRole;
                     return (
                       <td

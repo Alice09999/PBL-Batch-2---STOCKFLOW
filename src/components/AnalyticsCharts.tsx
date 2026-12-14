@@ -449,12 +449,14 @@ interface WarehouseCapacityChartProps {
   warehouses: WarehouseMetric[];
   selectedWarehouse: WarehouseId;
   onSelectWarehouse: (id: WarehouseId) => void;
+  hideValue?: boolean;
 }
 
 export const WarehouseCapacityChart: React.FC<WarehouseCapacityChartProps> = ({
   warehouses,
   selectedWarehouse,
   onSelectWarehouse,
+  hideValue = false,
 }) => {
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
@@ -512,10 +514,14 @@ export const WarehouseCapacityChart: React.FC<WarehouseCapacityChartProps> = ({
                 </div>
 
                 <div className="text-right font-mono tabular-nums">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {formatRupiah(wh.stockValue, true)}
+                  {!hideValue && (
+                    <p className="text-sm font-semibold text-slate-900">
+                      {formatRupiah(wh.stockValue, true)}
+                    </p>
+                  )}
+                  <p className={hideValue ? 'text-sm font-semibold text-slate-900' : 'text-xs text-slate-500'}>
+                    {formatNumber(wh.totalUnits)} unit
                   </p>
-                  <p className="text-xs text-slate-500">{formatNumber(wh.totalUnits)} unit</p>
                 </div>
               </div>
 

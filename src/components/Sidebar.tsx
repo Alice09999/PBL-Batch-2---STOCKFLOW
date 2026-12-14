@@ -8,11 +8,9 @@ import {
   CreditCard,
   FileSpreadsheet,
   LayoutDashboard,
-  Lock,
   LogOut,
   Package,
   RotateCcw,
-  Shield,
   ShoppingBag,
   ShoppingCart,
   Truck,
@@ -21,13 +19,12 @@ import {
   X,
 } from 'lucide-react';
 import { MODULES } from '../data/mockData';
-import { ModuleId, UserAccount } from '../types/stockflow';
+import { ModuleId, UserAccount, UserRole } from '../types/stockflow';
 
 interface SidebarProps {
   currentUser: UserAccount;
   activeModule: ModuleId;
   onSelectModule: (moduleId: ModuleId) => void;
-  onOpenRoleMatrix: () => void;
   onLogout: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -58,7 +55,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentUser,
   activeModule,
   onSelectModule,
-  onOpenRoleMatrix,
   onLogout,
   mobileOpen,
   onCloseMobile,
@@ -101,7 +97,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Navigation Groups */}
       <nav aria-label="Menu Modul StockFlow" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         {GROUPS.map((group) => {
-          const items = MODULES.filter((m) => m.group === group);
+          const items = MODULES.filter(
+            (m) => m.group === group && m.accessByRole[currentUser.role] !== 'none'
+          );
+          if (items.length === 0) return null;
+
           return (
             <div key={group} className="space-y-1">
               <p className="px-3 text-[11px] font-medium text-slate-400 tracking-wide">
@@ -110,9 +110,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <ul className="space-y-0.5">
                 {items.map((mod) => {
                   const Icon = MODULE_ICONS[mod.id];
-                  const access = mod.accessByRole[currentUser.role];
                   const isActive = activeModule === mod.id;
-                  const isRestricted = access === 'none';
 
                   return (
                     <li key={mod.id}>
@@ -125,28 +123,48 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         className={`w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                           isActive
                             ? 'bg-blue-600 text-white font-semibold'
-                            : isRestricted
-                            ? 'text-slate-500 hover:bg-slate-800/60 hover:text-slate-300'
                             : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={`h-4 w-4 shrink-0 ${
-                              isActive
-                                ? 'text-white'
-                                : isRestricted
-                                ? 'text-slate-600'
-                                : 'text-slate-400'
+                              isActive ? 'text-white' : 'text-slate-400'
                             }`}
                             aria-hidden="true"
                           />
-                          <span className="truncate">{mod.label}</span>
+                          <span className="truncate">
+                            {currentUser.role === UserRole.SUPER_ADMIN && mod.id === 'produk'
+                              ? 'Data Produk & Arsip'
+                              : currentUser.role === UserRole.SUPER_ADMIN && mod.id === 'pembelian'
+                              ? 'Persetujuan Bisnis'
+                              : currentUser.role === UserRole.SUPER_ADMIN && mod.id === 'laporan'
+                              ? 'Laporan Sistem'
+                              : currentUser.role === UserRole.OWNER && mod.id === 'pembelian'
+                              ? 'Persetujuan Bisnis'
+                              : currentUser.role === UserRole.PURCHASING && mod.id === 'pembelian'
+                              ? 'Purchase Order (PO)'
+                              : currentUser.role === UserRole.PURCHASING && mod.id === 'pembayaran'
+                              ? 'Tagihan Supplier'
+                              : currentUser.role === UserRole.SALES && mod.id === 'retur'
+                              ? 'Retur Pelanggan'
+                              : currentUser.role === UserRole.SALES && mod.id === 'pembayaran'
+                              ? 'Piutang Pelanggan'
+                              : currentUser.role === UserRole.FINANCE && mod.id === 'retur'
+                              ? 'Persetujuan Retur'
+                              : currentUser.role === UserRole.FINANCE && mod.id === 'laporan'
+                              ? 'Laporan Keuangan'
+                              : currentUser.role === UserRole.ADMIN_GUDANG && mod.id === 'penerimaan'
+                              ? 'Penerimaan & Pengiriman'
+                              : currentUser.role === UserRole.ADMIN_GUDANG && mod.id === 'persediaan'
+                              ? 'Stock Opname'
+                              : currentUser.role === UserRole.ADMIN_GUDANG && mod.id === 'transfer_gudang'
+                              ? 'Transfer & Retur'
+                              : mod.label}
+                          </span>
                         </span>
 
-                        {isRestricted ? (
-                          <Lock className="h-3.5 w-3.5 text-slate-600 shrink-0" aria-label="Akses dibatasi" />
-                        ) : mod.phase === 2 ? (
+                        {mod.phase === 2 ? (
                           <span className="font-mono text-[10px] text-slate-500 shrink-0">
                             Tahap 2
                           </span>
@@ -161,20 +179,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      {/* Bottom Role Matrix & User Profile */}
+      {/* Bottom User Profile */}
       <div className="border-t border-slate-800 p-3 space-y-2.5 shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            onOpenRoleMatrix();
-            onCloseMobile();
-          }}
-          className="w-full flex items-center gap-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition-colors whitespace-nowrap"
-        >
-          <Shield className="h-4 w-4 text-blue-400 shrink-0" aria-hidden="true" />
-          <span>Matriks Hak Akses (6 Peran)</span>
-        </button>
-
         <div className="flex items-center justify-between gap-2 px-2 py-1.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-800 text-xs font-semibold text-white border border-slate-700">
