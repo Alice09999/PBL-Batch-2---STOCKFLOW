@@ -47,6 +47,7 @@ export interface ApiApproval {
   units: number;
   status: 'draft' | 'pending_approval' | 'approved' | 'rejected';
   notes: string | null;
+  attachment_name?: string | null;
   requested_by: number;
   submitted_at: string | null;
   approved_by: number | null;
@@ -284,7 +285,57 @@ export const api = {
   getLoginHistory: () => request<{ history: ApiLoginHistoryItem[] }>('/auth/login-history'),
 
   getNotifications: () =>
-    request<{ count: number; notifications: ApiNotificationItem[] }>('/notifications'),
+    request<{
+      count: number;
+      unread?: boolean;
+      preferences?: { approvals: boolean; low_stock: boolean; overdue: boolean };
+      notifications: ApiNotificationItem[];
+    }>('/notifications'),
+
+  markNotificationsRead: () =>
+    request<{ message: string }>('/notifications/read', { method: 'POST' }),
+
+  updateNotificationPreferences: (prefs: { approvals: boolean; low_stock: boolean; overdue: boolean }) =>
+    request<{ preferences: { approvals: boolean; low_stock: boolean; overdue: boolean }; message: string }>(
+      '/notifications/preferences',
+      { method: 'POST', body: JSON.stringify(prefs) }
+    ),
+
+  exportMyData: () => request<Record<string, unknown>>('/auth/my-data-export'),
+
+  sendMagicLink: (email: string) =>
+    request<{ message: string; dev_magic_token?: string | null }>('/auth/magic-link', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  getTrustedDevices: () =>
+    request<{ devices: Array<{ id: number; device_name: string; ip_address: string | null; last_seen_at: string }> }>(
+      '/auth/trusted-devices'
+    ),
+
+  registerTrustedDevice: (device_name: string) =>
+    request<{ id: number; device_name: string }>('/auth/trusted-devices', {
+      method: 'POST',
+      body: JSON.stringify({ device_name }),
+    }),
+
+  revokeTrustedDevice: (id: number) =>
+    request<{ message: string }>(`/auth/trusted-devices/${id}`, { method: 'DELETE' }),
+
+  getExternalIdentities: () =>
+    request<{ identities: Array<{ id: number; provider: string; provider_user_id: string; provider_email: string }> }>(
+      '/auth/external-identities'
+    ),
+
+  linkExternalIdentity: (provider: 'sso_local' | 'google_sim' | 'github_sim', provider_user_id: string, provider_email: string) =>
+    request<{ id: number; provider: string }>('/auth/external-identities', {
+      method: 'POST',
+      body: JSON.stringify({ provider, provider_user_id, provider_email }),
+    }),
+
+  unlinkExternalIdentity: (id: number) =>
+    request<{ message: string }>(`/auth/external-identities/${id}`, { method: 'DELETE' }),
 
   askAi: (question: string) =>
     request<{ answer: string; engine: string; role_scope: string }>('/ai/ask', {
@@ -350,6 +401,69 @@ export const api = {
   restoreProduct: (id: number) =>
     request<{ message: string; product: ApiProduct }>(`/products/${id}/restore`, { method: 'POST' }),
 
+  importProductsCsv: (csv_text: string) =>
+    request<{ imported: number; error_count: number; errors: Array<{ row: number; reason: string }>; message: string }>(
+      '/products/import',
+      { method: 'POST', body: JSON.stringify({ csv_text }) }
+    ),
+
+  uploadApprovalAttachment: async (id: number, file: File) => {
+    const token = getStoredToken();
+    const form = new FormData();
+    form.append('attachment', file);
+    const res = await fetch(`/api/approvals/${id}/attachment`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}`, Accept: 'application/json' } : { Accept: 'application/json' },
+      body: form,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Gagal mengunggah lampiran');
+    return data as { attachment_name: string; message: string };
+  },
+
+  downloadApprovalAttachment: async (id: number, filename: string) => {
+    const token = getStoredToken();
+    const res = await fetch(`/api/approvals/${id}/attachment`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Lampiran tidak ditemukan');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  getReportFavorites: () =>
+    request<{ favorites: Array<{ id: number; name: string; module: string; filters: Record<string, string> }> }>(
+      '/reports/favorites'
+    ),
+
+  saveReportFavorite: (name: string, filters: Record<string, string>) =>
+    request<{ id: number; name: string }>('/reports/favorites', {
+      method: 'POST',
+      body: JSON.stringify({ name, module: 'reports', filters }),
+    }),
+
+  deleteReportFavorite: (id: number) =>
+    request<{ message: string }>(`/reports/favorites/${id}`, { method: 'DELETE' }),
+
+  getPeriods: () =>
+    request<{ periods: Array<{ id: number; period_ym: string; is_closed: boolean; closed_at: string | null; notes: string | null }> }>(
+      '/periods'
+    ),
+
+  closePeriod: (period_ym: string, notes?: string) =>
+    request<{ message: string; period_ym: string }>('/periods/close', {
+      method: 'POST',
+      body: JSON.stringify({ period_ym, notes }),
+    }),
+
+  reopenPeriod: (period_ym: string) =>
+    request<{ message: string }>(`/periods/${period_ym}/reopen`, { method: 'POST' }),
+
   getApprovals: (params: URLSearchParams) =>
     request<PaginatedResponse<ApiApproval>>(`/approvals?${params.toString()}`),
 
@@ -365,6 +479,12 @@ export const api = {
   }) =>
     request<ApiApproval>('/approvals', {
       method: 'POST',
+      headers: {
+        'Idempotency-Key':
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `req-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      },
       body: JSON.stringify(payload),
     }),
 

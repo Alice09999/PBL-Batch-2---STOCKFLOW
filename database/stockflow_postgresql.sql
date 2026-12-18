@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict jWpbKujUhHLcDBYlYhGOEpG1Hs4vqtfarZcxhZZlUhX7iknW8jtanbkbJiJ2qHj
+\restrict sRDszNl4UMQ2kEOfVoVNIPUR6kjslKBh40cliWa9SOL1EyQu0nnTy5Url6www9d
 
 -- Dumped from database version 17.11
 -- Dumped by pg_dump version 17.11
@@ -19,19 +19,37 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
+ALTER TABLE IF EXISTS ONLY public.user_favorites DROP CONSTRAINT IF EXISTS user_favorites_user_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.trusted_devices DROP CONSTRAINT IF EXISTS trusted_devices_user_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.temporary_permissions DROP CONSTRAINT IF EXISTS temporary_permissions_user_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.temporary_permissions DROP CONSTRAINT IF EXISTS temporary_permissions_granted_by_foreign;
+ALTER TABLE IF EXISTS ONLY public.stock_reservations DROP CONSTRAINT IF EXISTS stock_reservations_reserved_by_foreign;
+ALTER TABLE IF EXISTS ONLY public.stock_reservations DROP CONSTRAINT IF EXISTS stock_reservations_product_id_foreign;
 ALTER TABLE IF EXISTS ONLY public.stock_movements DROP CONSTRAINT IF EXISTS stock_movements_warehouse_id_foreign;
 ALTER TABLE IF EXISTS ONLY public.stock_movements DROP CONSTRAINT IF EXISTS stock_movements_recorded_by_foreign;
 ALTER TABLE IF EXISTS ONLY public.stock_movements DROP CONSTRAINT IF EXISTS stock_movements_product_id_foreign;
 ALTER TABLE IF EXISTS ONLY public.products DROP CONSTRAINT IF EXISTS products_warehouse_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.product_versions DROP CONSTRAINT IF EXISTS product_versions_product_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.product_versions DROP CONSTRAINT IF EXISTS product_versions_changed_by_foreign;
+ALTER TABLE IF EXISTS ONLY public.permission_change_requests DROP CONSTRAINT IF EXISTS permission_change_requests_user_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.permission_change_requests DROP CONSTRAINT IF EXISTS permission_change_requests_reviewed_by_foreign;
+ALTER TABLE IF EXISTS ONLY public.permission_change_requests DROP CONSTRAINT IF EXISTS permission_change_requests_requested_by_foreign;
 ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_warehouse_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.idempotency_keys DROP CONSTRAINT IF EXISTS idempotency_keys_user_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.external_identities DROP CONSTRAINT IF EXISTS external_identities_user_id_foreign;
 ALTER TABLE IF EXISTS ONLY public.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_actor_id_foreign;
 ALTER TABLE IF EXISTS ONLY public.approval_requests DROP CONSTRAINT IF EXISTS approval_requests_warehouse_id_foreign;
 ALTER TABLE IF EXISTS ONLY public.approval_requests DROP CONSTRAINT IF EXISTS approval_requests_requested_by_foreign;
 ALTER TABLE IF EXISTS ONLY public.approval_requests DROP CONSTRAINT IF EXISTS approval_requests_approved_by_foreign;
 ALTER TABLE IF EXISTS ONLY public.approval_comments DROP CONSTRAINT IF EXISTS approval_comments_user_id_foreign;
 ALTER TABLE IF EXISTS ONLY public.approval_comments DROP CONSTRAINT IF EXISTS approval_comments_approval_request_id_foreign;
+ALTER TABLE IF EXISTS ONLY public.accounting_periods DROP CONSTRAINT IF EXISTS accounting_periods_closed_by_foreign;
+ALTER TABLE IF EXISTS ONLY public.access_reviews DROP CONSTRAINT IF EXISTS access_reviews_reviewer_id_foreign;
+DROP TRIGGER IF EXISTS trg_products_row_audit ON public.products;
+DROP TRIGGER IF EXISTS trg_payments_row_audit ON public.payments;
 DROP TRIGGER IF EXISTS trg_payments_auto_status ON public.payments;
 DROP TRIGGER IF EXISTS trg_audit_logs_immutable ON public.audit_logs;
+DROP TRIGGER IF EXISTS trg_approvals_row_audit ON public.approval_requests;
 DROP INDEX IF EXISTS public.users_role_index;
 DROP INDEX IF EXISTS public.users_is_active_index;
 DROP INDEX IF EXISTS public.stock_movements_warehouse_id_movement_type_created_at_index;
@@ -51,7 +69,9 @@ DROP INDEX IF EXISTS public.payments_status_index;
 DROP INDEX IF EXISTS public.payments_due_date_index;
 DROP INDEX IF EXISTS public.payments_direction_status_due_date_index;
 DROP INDEX IF EXISTS public.payments_direction_index;
+DROP INDEX IF EXISTS public.magic_link_tokens_email_index;
 DROP INDEX IF EXISTS public.jobs_queue_index;
+DROP INDEX IF EXISTS public.idx_products_fts;
 DROP INDEX IF EXISTS public.cache_locks_expiration_index;
 DROP INDEX IF EXISTS public.cache_expiration_index;
 DROP INDEX IF EXISTS public.audit_logs_module_index;
@@ -67,77 +87,213 @@ DROP INDEX IF EXISTS public.approval_requests_status_type_created_at_index;
 DROP INDEX IF EXISTS public.approval_requests_status_index;
 DROP INDEX IF EXISTS public.approval_requests_requested_by_status_index;
 DROP INDEX IF EXISTS public.approval_comments_approval_request_id_created_at_index;
+ALTER TABLE IF EXISTS ONLY public.webhook_logs DROP CONSTRAINT IF EXISTS webhook_logs_pkey;
 ALTER TABLE IF EXISTS ONLY public.warehouses DROP CONSTRAINT IF EXISTS warehouses_pkey;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_pkey;
 ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS users_email_unique;
+ALTER TABLE IF EXISTS ONLY public.user_favorites DROP CONSTRAINT IF EXISTS user_favorites_pkey;
+ALTER TABLE IF EXISTS ONLY public.trusted_devices DROP CONSTRAINT IF EXISTS trusted_devices_pkey;
+ALTER TABLE IF EXISTS ONLY public.temporary_permissions DROP CONSTRAINT IF EXISTS temporary_permissions_pkey;
+ALTER TABLE IF EXISTS ONLY public.stock_reservations DROP CONSTRAINT IF EXISTS stock_reservations_pkey;
 ALTER TABLE IF EXISTS ONLY public.stock_movements DROP CONSTRAINT IF EXISTS stock_movements_reference_no_unique;
 ALTER TABLE IF EXISTS ONLY public.stock_movements DROP CONSTRAINT IF EXISTS stock_movements_pkey;
+ALTER TABLE IF EXISTS ONLY public.slow_query_logs DROP CONSTRAINT IF EXISTS slow_query_logs_pkey;
 ALTER TABLE IF EXISTS ONLY public.sessions DROP CONSTRAINT IF EXISTS sessions_pkey;
+ALTER TABLE IF EXISTS ONLY public.reference_units DROP CONSTRAINT IF EXISTS reference_units_pkey;
+ALTER TABLE IF EXISTS ONLY public.reference_units DROP CONSTRAINT IF EXISTS reference_units_name_unique;
+ALTER TABLE IF EXISTS ONLY public.reference_units DROP CONSTRAINT IF EXISTS reference_units_code_unique;
+ALTER TABLE IF EXISTS ONLY public.reference_categories DROP CONSTRAINT IF EXISTS reference_categories_pkey;
+ALTER TABLE IF EXISTS ONLY public.reference_categories DROP CONSTRAINT IF EXISTS reference_categories_name_unique;
+ALTER TABLE IF EXISTS ONLY public.reference_categories DROP CONSTRAINT IF EXISTS reference_categories_code_unique;
 ALTER TABLE IF EXISTS ONLY public.products DROP CONSTRAINT IF EXISTS products_sku_unique;
 ALTER TABLE IF EXISTS ONLY public.products DROP CONSTRAINT IF EXISTS products_pkey;
+ALTER TABLE IF EXISTS ONLY public.product_versions DROP CONSTRAINT IF EXISTS product_versions_pkey;
 ALTER TABLE IF EXISTS ONLY public.personal_access_tokens DROP CONSTRAINT IF EXISTS personal_access_tokens_token_unique;
 ALTER TABLE IF EXISTS ONLY public.personal_access_tokens DROP CONSTRAINT IF EXISTS personal_access_tokens_pkey;
+ALTER TABLE IF EXISTS ONLY public.permission_change_requests DROP CONSTRAINT IF EXISTS permission_change_requests_pkey;
 ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_pkey;
 ALTER TABLE IF EXISTS ONLY public.payments DROP CONSTRAINT IF EXISTS payments_invoice_no_unique;
 ALTER TABLE IF EXISTS ONLY public.password_reset_tokens DROP CONSTRAINT IF EXISTS password_reset_tokens_pkey;
 ALTER TABLE IF EXISTS ONLY public.migrations DROP CONSTRAINT IF EXISTS migrations_pkey;
+ALTER TABLE IF EXISTS ONLY public.magic_link_tokens DROP CONSTRAINT IF EXISTS magic_link_tokens_token_hash_unique;
+ALTER TABLE IF EXISTS ONLY public.magic_link_tokens DROP CONSTRAINT IF EXISTS magic_link_tokens_pkey;
 ALTER TABLE IF EXISTS ONLY public.jobs DROP CONSTRAINT IF EXISTS jobs_pkey;
 ALTER TABLE IF EXISTS ONLY public.job_batches DROP CONSTRAINT IF EXISTS job_batches_pkey;
+ALTER TABLE IF EXISTS ONLY public.idempotency_keys DROP CONSTRAINT IF EXISTS idempotency_keys_pkey;
+ALTER TABLE IF EXISTS ONLY public.idempotency_keys DROP CONSTRAINT IF EXISTS idempotency_keys_key_user_id_endpoint_unique;
 ALTER TABLE IF EXISTS ONLY public.failed_jobs DROP CONSTRAINT IF EXISTS failed_jobs_uuid_unique;
 ALTER TABLE IF EXISTS ONLY public.failed_jobs DROP CONSTRAINT IF EXISTS failed_jobs_pkey;
+ALTER TABLE IF EXISTS ONLY public.external_identities DROP CONSTRAINT IF EXISTS external_identities_provider_provider_user_id_unique;
+ALTER TABLE IF EXISTS ONLY public.external_identities DROP CONSTRAINT IF EXISTS external_identities_pkey;
+ALTER TABLE IF EXISTS ONLY public.error_logs DROP CONSTRAINT IF EXISTS error_logs_pkey;
+ALTER TABLE IF EXISTS ONLY public.entity_audit_triggers DROP CONSTRAINT IF EXISTS entity_audit_triggers_pkey;
+ALTER TABLE IF EXISTS ONLY public.email_outbox DROP CONSTRAINT IF EXISTS email_outbox_pkey;
+ALTER TABLE IF EXISTS ONLY public.discount_rules DROP CONSTRAINT IF EXISTS discount_rules_pkey;
+ALTER TABLE IF EXISTS ONLY public.discount_rules DROP CONSTRAINT IF EXISTS discount_rules_code_unique;
+ALTER TABLE IF EXISTS ONLY public.daily_stock_summaries DROP CONSTRAINT IF EXISTS daily_stock_summaries_summary_date_warehouse_id_unique;
+ALTER TABLE IF EXISTS ONLY public.daily_stock_summaries DROP CONSTRAINT IF EXISTS daily_stock_summaries_pkey;
 ALTER TABLE IF EXISTS ONLY public.cache DROP CONSTRAINT IF EXISTS cache_pkey;
 ALTER TABLE IF EXISTS ONLY public.cache_locks DROP CONSTRAINT IF EXISTS cache_locks_pkey;
 ALTER TABLE IF EXISTS ONLY public.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_sequence_no_unique;
 ALTER TABLE IF EXISTS ONLY public.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_record_hash_unique;
 ALTER TABLE IF EXISTS ONLY public.audit_logs DROP CONSTRAINT IF EXISTS audit_logs_pkey;
+ALTER TABLE IF EXISTS ONLY public.audit_logs_archive DROP CONSTRAINT IF EXISTS audit_logs_archive_pkey;
 ALTER TABLE IF EXISTS ONLY public.approval_requests DROP CONSTRAINT IF EXISTS approval_requests_pkey;
 ALTER TABLE IF EXISTS ONLY public.approval_requests DROP CONSTRAINT IF EXISTS approval_requests_code_unique;
 ALTER TABLE IF EXISTS ONLY public.approval_comments DROP CONSTRAINT IF EXISTS approval_comments_pkey;
+ALTER TABLE IF EXISTS ONLY public.activity_metrics_2027_01 DROP CONSTRAINT IF EXISTS activity_metrics_2027_01_pkey;
+ALTER TABLE IF EXISTS ONLY public.activity_metrics_2026_12 DROP CONSTRAINT IF EXISTS activity_metrics_2026_12_pkey;
+ALTER TABLE IF EXISTS ONLY public.activity_metrics_partitioned DROP CONSTRAINT IF EXISTS activity_metrics_partitioned_pkey;
+ALTER TABLE IF EXISTS ONLY public.accounting_periods DROP CONSTRAINT IF EXISTS accounting_periods_pkey;
+ALTER TABLE IF EXISTS ONLY public.accounting_periods DROP CONSTRAINT IF EXISTS accounting_periods_period_ym_unique;
+ALTER TABLE IF EXISTS ONLY public.access_reviews DROP CONSTRAINT IF EXISTS access_reviews_pkey;
+ALTER TABLE IF EXISTS public.webhook_logs ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.users ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.user_favorites ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.trusted_devices ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.temporary_permissions ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.stock_reservations ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.stock_movements ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.slow_query_logs ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.reference_units ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.reference_categories ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.products ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.product_versions ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.personal_access_tokens ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.permission_change_requests ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.payments ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.migrations ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.magic_link_tokens ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.jobs ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.idempotency_keys ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.failed_jobs ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.external_identities ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.error_logs ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.entity_audit_triggers ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.email_outbox ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.discount_rules ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.daily_stock_summaries ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.audit_logs_archive ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.audit_logs ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.approval_requests ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.approval_comments ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.activity_metrics_partitioned ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.accounting_periods ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.access_reviews ALTER COLUMN id DROP DEFAULT;
+DROP SEQUENCE IF EXISTS public.webhook_logs_id_seq;
+DROP TABLE IF EXISTS public.webhook_logs;
 DROP VIEW IF EXISTS public.v_warehouse_stock_summary;
 DROP TABLE IF EXISTS public.warehouses;
 DROP VIEW IF EXISTS public.v_outstanding_payments;
 DROP SEQUENCE IF EXISTS public.users_id_seq;
 DROP TABLE IF EXISTS public.users;
+DROP SEQUENCE IF EXISTS public.user_favorites_id_seq;
+DROP TABLE IF EXISTS public.user_favorites;
+DROP SEQUENCE IF EXISTS public.trusted_devices_id_seq;
+DROP TABLE IF EXISTS public.trusted_devices;
+DROP SEQUENCE IF EXISTS public.temporary_permissions_id_seq;
+DROP TABLE IF EXISTS public.temporary_permissions;
+DROP SEQUENCE IF EXISTS public.stock_reservations_id_seq;
+DROP TABLE IF EXISTS public.stock_reservations;
 DROP SEQUENCE IF EXISTS public.stock_movements_id_seq;
 DROP TABLE IF EXISTS public.stock_movements;
+DROP SEQUENCE IF EXISTS public.slow_query_logs_id_seq;
+DROP TABLE IF EXISTS public.slow_query_logs;
 DROP TABLE IF EXISTS public.sessions;
+DROP SEQUENCE IF EXISTS public.reference_units_id_seq;
+DROP TABLE IF EXISTS public.reference_units;
+DROP SEQUENCE IF EXISTS public.reference_categories_id_seq;
+DROP TABLE IF EXISTS public.reference_categories;
 DROP SEQUENCE IF EXISTS public.products_id_seq;
 DROP TABLE IF EXISTS public.products;
+DROP SEQUENCE IF EXISTS public.product_versions_id_seq;
+DROP TABLE IF EXISTS public.product_versions;
 DROP SEQUENCE IF EXISTS public.personal_access_tokens_id_seq;
 DROP TABLE IF EXISTS public.personal_access_tokens;
+DROP SEQUENCE IF EXISTS public.permission_change_requests_id_seq;
+DROP TABLE IF EXISTS public.permission_change_requests;
 DROP SEQUENCE IF EXISTS public.payments_id_seq;
 DROP TABLE IF EXISTS public.payments;
 DROP TABLE IF EXISTS public.password_reset_tokens;
 DROP SEQUENCE IF EXISTS public.migrations_id_seq;
 DROP TABLE IF EXISTS public.migrations;
+DROP SEQUENCE IF EXISTS public.magic_link_tokens_id_seq;
+DROP TABLE IF EXISTS public.magic_link_tokens;
 DROP SEQUENCE IF EXISTS public.jobs_id_seq;
 DROP TABLE IF EXISTS public.jobs;
 DROP TABLE IF EXISTS public.job_batches;
+DROP SEQUENCE IF EXISTS public.idempotency_keys_id_seq;
+DROP TABLE IF EXISTS public.idempotency_keys;
 DROP SEQUENCE IF EXISTS public.failed_jobs_id_seq;
 DROP TABLE IF EXISTS public.failed_jobs;
+DROP SEQUENCE IF EXISTS public.external_identities_id_seq;
+DROP TABLE IF EXISTS public.external_identities;
+DROP SEQUENCE IF EXISTS public.error_logs_id_seq;
+DROP TABLE IF EXISTS public.error_logs;
+DROP SEQUENCE IF EXISTS public.entity_audit_triggers_id_seq;
+DROP TABLE IF EXISTS public.entity_audit_triggers;
+DROP SEQUENCE IF EXISTS public.email_outbox_id_seq;
+DROP TABLE IF EXISTS public.email_outbox;
+DROP SEQUENCE IF EXISTS public.discount_rules_id_seq;
+DROP TABLE IF EXISTS public.discount_rules;
+DROP SEQUENCE IF EXISTS public.daily_stock_summaries_id_seq;
+DROP TABLE IF EXISTS public.daily_stock_summaries;
 DROP TABLE IF EXISTS public.cache_locks;
 DROP TABLE IF EXISTS public.cache;
 DROP SEQUENCE IF EXISTS public.audit_logs_id_seq;
+DROP SEQUENCE IF EXISTS public.audit_logs_archive_id_seq;
+DROP TABLE IF EXISTS public.audit_logs_archive;
 DROP TABLE IF EXISTS public.audit_logs;
 DROP SEQUENCE IF EXISTS public.approval_requests_id_seq;
 DROP TABLE IF EXISTS public.approval_requests;
 DROP SEQUENCE IF EXISTS public.approval_comments_id_seq;
 DROP TABLE IF EXISTS public.approval_comments;
+DROP TABLE IF EXISTS public.activity_metrics_2027_01;
+DROP TABLE IF EXISTS public.activity_metrics_2026_12;
+DROP SEQUENCE IF EXISTS public.activity_metrics_partitioned_id_seq;
+DROP TABLE IF EXISTS public.activity_metrics_partitioned;
+DROP SEQUENCE IF EXISTS public.accounting_periods_id_seq;
+DROP TABLE IF EXISTS public.accounting_periods;
+DROP SEQUENCE IF EXISTS public.access_reviews_id_seq;
+DROP TABLE IF EXISTS public.access_reviews;
+DROP PROCEDURE IF EXISTS public.sp_refresh_daily_summary_cursor();
 DROP PROCEDURE IF EXISTS public.sp_mark_overdue_invoices();
+DROP PROCEDURE IF EXISTS public.sp_get_warehouse_kpi_out(IN p_warehouse_id text, OUT o_sku_count integer, OUT o_total_units bigint, OUT o_stock_value numeric);
 DROP FUNCTION IF EXISTS public.prevent_audit_log_mutation();
+DROP FUNCTION IF EXISTS public.fn_validate_sku_code(p_sku text);
 DROP FUNCTION IF EXISTS public.fn_sync_payment_status();
 DROP FUNCTION IF EXISTS public.fn_stock_health_status(p_stock integer, p_min integer);
+DROP FUNCTION IF EXISTS public.fn_record_row_audit();
+--
+-- Name: fn_record_row_audit(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fn_record_row_audit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE
+        v_record_id TEXT;
+    BEGIN
+        IF TG_OP = 'DELETE' THEN
+            v_record_id := OLD.id::TEXT;
+            INSERT INTO entity_audit_triggers (table_name, operation, record_id, old_data, new_data, changed_at)
+            VALUES (TG_TABLE_NAME, TG_OP, v_record_id, to_jsonb(OLD), NULL, NOW());
+            RETURN OLD;
+        ELSIF TG_OP = 'UPDATE' THEN
+            v_record_id := NEW.id::TEXT;
+            INSERT INTO entity_audit_triggers (table_name, operation, record_id, old_data, new_data, changed_at)
+            VALUES (TG_TABLE_NAME, TG_OP, v_record_id, to_jsonb(OLD), to_jsonb(NEW), NOW());
+            RETURN NEW;
+        ELSE
+            v_record_id := NEW.id::TEXT;
+            INSERT INTO entity_audit_triggers (table_name, operation, record_id, old_data, new_data, changed_at)
+            VALUES (TG_TABLE_NAME, TG_OP, v_record_id, NULL, to_jsonb(NEW), NOW());
+            RETURN NEW;
+        END IF;
+    END;
+    $$;
+
+
 --
 -- Name: fn_stock_health_status(integer, integer); Type: FUNCTION; Schema: public; Owner: -
 --
@@ -179,6 +335,22 @@ CREATE FUNCTION public.fn_sync_payment_status() RETURNS trigger
 
 
 --
+-- Name: fn_validate_sku_code(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fn_validate_sku_code(p_sku text) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE
+    AS $_$
+    BEGIN
+        IF p_sku IS NULL THEN
+            RETURN FALSE;
+        END IF;
+        RETURN p_sku ~ '^SKU-[0-9]{3,6}$';
+    END;
+    $_$;
+
+
+--
 -- Name: prevent_audit_log_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -187,6 +359,25 @@ CREATE FUNCTION public.prevent_audit_log_mutation() RETURNS trigger
     AS $$
     BEGIN
         RAISE EXCEPTION 'audit_logs is immutable: % operations are forbidden', TG_OP;
+    END;
+    $$;
+
+
+--
+-- Name: sp_get_warehouse_kpi_out(text); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.sp_get_warehouse_kpi_out(IN p_warehouse_id text, OUT o_sku_count integer, OUT o_total_units bigint, OUT o_stock_value numeric)
+    LANGUAGE plpgsql
+    AS $$
+    BEGIN
+        SELECT
+            COUNT(*)::INT,
+            COALESCE(SUM(stock_qty), 0)::BIGINT,
+            COALESCE(SUM(stock_qty * unit_price), 0)::NUMERIC
+        INTO o_sku_count, o_total_units, o_stock_value
+        FROM products
+        WHERE warehouse_id = p_warehouse_id AND deleted_at IS NULL;
     END;
     $$;
 
@@ -208,9 +399,180 @@ CREATE PROCEDURE public.sp_mark_overdue_invoices()
     $$;
 
 
+--
+-- Name: sp_refresh_daily_summary_cursor(); Type: PROCEDURE; Schema: public; Owner: -
+--
+
+CREATE PROCEDURE public.sp_refresh_daily_summary_cursor()
+    LANGUAGE plpgsql
+    AS $$
+    DECLARE
+        cur_wh CURSOR FOR SELECT id FROM warehouses;
+        v_wh_id VARCHAR(32);
+        v_sku INT;
+        v_units BIGINT;
+        v_val NUMERIC;
+        v_low INT;
+    BEGIN
+        OPEN cur_wh;
+        LOOP
+            FETCH cur_wh INTO v_wh_id;
+            EXIT WHEN NOT FOUND;
+
+            SELECT
+                COUNT(*)::INT,
+                COALESCE(SUM(stock_qty), 0)::BIGINT,
+                COALESCE(SUM(stock_qty * unit_price), 0)::NUMERIC,
+                COALESCE(SUM(CASE WHEN stock_qty <= min_stock THEN 1 ELSE 0 END), 0)::INT
+            INTO v_sku, v_units, v_val, v_low
+            FROM products
+            WHERE warehouse_id = v_wh_id AND deleted_at IS NULL;
+
+            INSERT INTO daily_stock_summaries (
+                summary_date, warehouse_id, sku_count, total_units, stock_value, low_stock_count, generated_at
+            ) VALUES (
+                CURRENT_DATE, v_wh_id, v_sku, v_units, v_val, v_low, NOW()
+            )
+            ON CONFLICT (summary_date, warehouse_id) DO UPDATE SET
+                sku_count = EXCLUDED.sku_count,
+                total_units = EXCLUDED.total_units,
+                stock_value = EXCLUDED.stock_value,
+                low_stock_count = EXCLUDED.low_stock_count,
+                generated_at = NOW();
+        END LOOP;
+        CLOSE cur_wh;
+    END;
+    $$;
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: access_reviews; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.access_reviews (
+    id bigint NOT NULL,
+    reviewer_id bigint NOT NULL,
+    total_users_reviewed integer DEFAULT 0 NOT NULL,
+    notes character varying(255),
+    reviewed_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: access_reviews_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.access_reviews_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: access_reviews_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.access_reviews_id_seq OWNED BY public.access_reviews.id;
+
+
+--
+-- Name: accounting_periods; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.accounting_periods (
+    id bigint NOT NULL,
+    period_ym character varying(7) NOT NULL,
+    is_closed boolean DEFAULT false NOT NULL,
+    closed_by bigint,
+    closed_at timestamp(0) without time zone,
+    notes character varying(255),
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: accounting_periods_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.accounting_periods_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: accounting_periods_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.accounting_periods_id_seq OWNED BY public.accounting_periods.id;
+
+
+--
+-- Name: activity_metrics_partitioned; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.activity_metrics_partitioned (
+    id bigint NOT NULL,
+    metric_date date NOT NULL,
+    module character varying(40) NOT NULL,
+    hit_count integer DEFAULT 1 NOT NULL
+)
+PARTITION BY RANGE (metric_date);
+
+
+--
+-- Name: activity_metrics_partitioned_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.activity_metrics_partitioned_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: activity_metrics_partitioned_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.activity_metrics_partitioned_id_seq OWNED BY public.activity_metrics_partitioned.id;
+
+
+--
+-- Name: activity_metrics_2026_12; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.activity_metrics_2026_12 (
+    id bigint DEFAULT nextval('public.activity_metrics_partitioned_id_seq'::regclass) NOT NULL,
+    metric_date date NOT NULL,
+    module character varying(40) NOT NULL,
+    hit_count integer DEFAULT 1 NOT NULL
+);
+
+
+--
+-- Name: activity_metrics_2027_01; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.activity_metrics_2027_01 (
+    id bigint DEFAULT nextval('public.activity_metrics_partitioned_id_seq'::regclass) NOT NULL,
+    metric_date date NOT NULL,
+    module character varying(40) NOT NULL,
+    hit_count integer DEFAULT 1 NOT NULL
+);
+
 
 --
 -- Name: approval_comments; Type: TABLE; Schema: public; Owner: -
@@ -268,6 +630,8 @@ CREATE TABLE public.approval_requests (
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
     deleted_at timestamp(0) without time zone,
+    attachment_path character varying(255),
+    attachment_name character varying(160),
     CONSTRAINT chk_approvals_amount_nonneg CHECK ((amount >= (0)::numeric)),
     CONSTRAINT chk_approvals_units_pos CHECK ((units >= 1))
 );
@@ -316,6 +680,41 @@ CREATE TABLE public.audit_logs (
 
 
 --
+-- Name: audit_logs_archive; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.audit_logs_archive (
+    id bigint NOT NULL,
+    original_sequence_no bigint NOT NULL,
+    event_type character varying(100) NOT NULL,
+    module character varying(60) NOT NULL,
+    actor_email character varying(160),
+    payload jsonb,
+    record_hash character varying(64) NOT NULL,
+    archived_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: audit_logs_archive_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.audit_logs_archive_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: audit_logs_archive_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.audit_logs_archive_id_seq OWNED BY public.audit_logs_archive.id;
+
+
+--
 -- Name: audit_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -357,6 +756,214 @@ CREATE TABLE public.cache_locks (
 
 
 --
+-- Name: daily_stock_summaries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.daily_stock_summaries (
+    id bigint NOT NULL,
+    summary_date date NOT NULL,
+    warehouse_id character varying(32) NOT NULL,
+    sku_count integer DEFAULT 0 NOT NULL,
+    total_units bigint DEFAULT '0'::bigint NOT NULL,
+    stock_value numeric(18,2) DEFAULT '0'::numeric NOT NULL,
+    low_stock_count integer DEFAULT 0 NOT NULL,
+    generated_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: daily_stock_summaries_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.daily_stock_summaries_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: daily_stock_summaries_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.daily_stock_summaries_id_seq OWNED BY public.daily_stock_summaries.id;
+
+
+--
+-- Name: discount_rules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.discount_rules (
+    id bigint NOT NULL,
+    code character varying(32) NOT NULL,
+    name character varying(120) NOT NULL,
+    discount_percent numeric(5,2) NOT NULL,
+    min_amount numeric(15,2) DEFAULT '0'::numeric NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    starts_at timestamp(0) without time zone,
+    ends_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: discount_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.discount_rules_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: discount_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.discount_rules_id_seq OWNED BY public.discount_rules.id;
+
+
+--
+-- Name: email_outbox; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_outbox (
+    id bigint NOT NULL,
+    recipient character varying(160) NOT NULL,
+    subject character varying(200) NOT NULL,
+    body text NOT NULL,
+    status character varying(24) DEFAULT 'queued'::character varying NOT NULL,
+    sent_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: email_outbox_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.email_outbox_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: email_outbox_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.email_outbox_id_seq OWNED BY public.email_outbox.id;
+
+
+--
+-- Name: entity_audit_triggers; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.entity_audit_triggers (
+    id bigint NOT NULL,
+    table_name character varying(60) NOT NULL,
+    operation character varying(16) NOT NULL,
+    record_id character varying(64),
+    old_data jsonb,
+    new_data jsonb,
+    changed_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: entity_audit_triggers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.entity_audit_triggers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: entity_audit_triggers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.entity_audit_triggers_id_seq OWNED BY public.entity_audit_triggers.id;
+
+
+--
+-- Name: error_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.error_logs (
+    id bigint NOT NULL,
+    level character varying(20) DEFAULT 'error'::character varying NOT NULL,
+    context character varying(120),
+    message text NOT NULL,
+    meta jsonb,
+    created_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: error_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.error_logs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: error_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.error_logs_id_seq OWNED BY public.error_logs.id;
+
+
+--
+-- Name: external_identities; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.external_identities (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    provider character varying(32) NOT NULL,
+    provider_user_id character varying(120) NOT NULL,
+    provider_email character varying(160) NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: external_identities_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.external_identities_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: external_identities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.external_identities_id_seq OWNED BY public.external_identities.id;
+
+
+--
 -- Name: failed_jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -388,6 +995,42 @@ CREATE SEQUENCE public.failed_jobs_id_seq
 --
 
 ALTER SEQUENCE public.failed_jobs_id_seq OWNED BY public.failed_jobs.id;
+
+
+--
+-- Name: idempotency_keys; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.idempotency_keys (
+    id bigint NOT NULL,
+    key character varying(120) NOT NULL,
+    user_id bigint NOT NULL,
+    endpoint character varying(120) NOT NULL,
+    status_code integer DEFAULT 201 NOT NULL,
+    response_json jsonb NOT NULL,
+    expires_at timestamp(0) without time zone NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: idempotency_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.idempotency_keys_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: idempotency_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.idempotency_keys_id_seq OWNED BY public.idempotency_keys.id;
 
 
 --
@@ -440,6 +1083,40 @@ CREATE SEQUENCE public.jobs_id_seq
 --
 
 ALTER SEQUENCE public.jobs_id_seq OWNED BY public.jobs.id;
+
+
+--
+-- Name: magic_link_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.magic_link_tokens (
+    id bigint NOT NULL,
+    email character varying(160) NOT NULL,
+    token_hash character varying(64) NOT NULL,
+    expires_at timestamp(0) without time zone NOT NULL,
+    used_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: magic_link_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.magic_link_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: magic_link_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.magic_link_tokens_id_seq OWNED BY public.magic_link_tokens.id;
 
 
 --
@@ -528,6 +1205,43 @@ ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
 
 
 --
+-- Name: permission_change_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.permission_change_requests (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    requested_role character varying(40) NOT NULL,
+    reason character varying(255) NOT NULL,
+    status character varying(24) DEFAULT 'pending'::character varying NOT NULL,
+    requested_by bigint NOT NULL,
+    reviewed_by bigint,
+    reviewed_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: permission_change_requests_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.permission_change_requests_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: permission_change_requests_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.permission_change_requests_id_seq OWNED BY public.permission_change_requests.id;
+
+
+--
 -- Name: personal_access_tokens; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -562,6 +1276,39 @@ CREATE SEQUENCE public.personal_access_tokens_id_seq
 --
 
 ALTER SEQUENCE public.personal_access_tokens_id_seq OWNED BY public.personal_access_tokens.id;
+
+
+--
+-- Name: product_versions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_versions (
+    id bigint NOT NULL,
+    product_id bigint NOT NULL,
+    version_no integer NOT NULL,
+    snapshot_json jsonb NOT NULL,
+    changed_by bigint,
+    created_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: product_versions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.product_versions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: product_versions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.product_versions_id_seq OWNED BY public.product_versions.id;
 
 
 --
@@ -608,6 +1355,70 @@ ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
 
 
 --
+-- Name: reference_categories; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reference_categories (
+    id bigint NOT NULL,
+    code character varying(32) NOT NULL,
+    name character varying(80) NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: reference_categories_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.reference_categories_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: reference_categories_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.reference_categories_id_seq OWNED BY public.reference_categories.id;
+
+
+--
+-- Name: reference_units; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.reference_units (
+    id bigint NOT NULL,
+    code character varying(24) NOT NULL,
+    name character varying(40) NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: reference_units_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.reference_units_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: reference_units_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.reference_units_id_seq OWNED BY public.reference_units.id;
+
+
+--
 -- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -619,6 +1430,37 @@ CREATE TABLE public.sessions (
     payload text NOT NULL,
     last_activity integer NOT NULL
 );
+
+
+--
+-- Name: slow_query_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.slow_query_logs (
+    id bigint NOT NULL,
+    sql_text text NOT NULL,
+    duration_ms numeric(10,2) NOT NULL,
+    recorded_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: slow_query_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.slow_query_logs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: slow_query_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.slow_query_logs_id_seq OWNED BY public.slow_query_logs.id;
 
 
 --
@@ -661,6 +1503,147 @@ ALTER SEQUENCE public.stock_movements_id_seq OWNED BY public.stock_movements.id;
 
 
 --
+-- Name: stock_reservations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stock_reservations (
+    id bigint NOT NULL,
+    product_id bigint NOT NULL,
+    warehouse_id character varying(32) NOT NULL,
+    qty integer NOT NULL,
+    reserved_by bigint NOT NULL,
+    expires_at timestamp(0) without time zone NOT NULL,
+    status character varying(20) DEFAULT 'active'::character varying NOT NULL,
+    notes character varying(200),
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: stock_reservations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.stock_reservations_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: stock_reservations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.stock_reservations_id_seq OWNED BY public.stock_reservations.id;
+
+
+--
+-- Name: temporary_permissions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.temporary_permissions (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    module character varying(40) NOT NULL,
+    access_level character varying(16) NOT NULL,
+    expires_at timestamp(0) without time zone NOT NULL,
+    granted_by bigint,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: temporary_permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.temporary_permissions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: temporary_permissions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.temporary_permissions_id_seq OWNED BY public.temporary_permissions.id;
+
+
+--
+-- Name: trusted_devices; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.trusted_devices (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    device_name character varying(120) NOT NULL,
+    ip_address character varying(45),
+    last_seen_at timestamp(0) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    revoked_at timestamp(0) without time zone,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: trusted_devices_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.trusted_devices_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: trusted_devices_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.trusted_devices_id_seq OWNED BY public.trusted_devices.id;
+
+
+--
+-- Name: user_favorites; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.user_favorites (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    name character varying(100) NOT NULL,
+    module character varying(40) DEFAULT 'reports'::character varying NOT NULL,
+    filters_json jsonb NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: user_favorites_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.user_favorites_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: user_favorites_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.user_favorites_id_seq OWNED BY public.user_favorites.id;
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -681,7 +1664,10 @@ CREATE TABLE public.users (
     failed_login_attempts smallint DEFAULT '0'::smallint NOT NULL,
     locked_until timestamp(0) without time zone,
     last_login_at timestamp(0) without time zone,
-    two_factor_enabled boolean DEFAULT false NOT NULL
+    two_factor_enabled boolean DEFAULT false NOT NULL,
+    notification_prefs jsonb,
+    notifications_read_at timestamp(0) without time zone,
+    encrypted_identity_note text
 );
 
 
@@ -733,7 +1719,8 @@ CREATE TABLE public.warehouses (
     city character varying(80) NOT NULL,
     capacity_units integer DEFAULT 10000 NOT NULL,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    parent_warehouse_id character varying(32)
 );
 
 
@@ -760,6 +1747,77 @@ CREATE VIEW public.v_warehouse_stock_summary AS
 
 
 --
+-- Name: webhook_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.webhook_logs (
+    id bigint NOT NULL,
+    event_type character varying(80) NOT NULL,
+    target_url character varying(255) NOT NULL,
+    payload jsonb NOT NULL,
+    signature character varying(128) NOT NULL,
+    status character varying(32) DEFAULT 'dispatched'::character varying NOT NULL,
+    attempts integer DEFAULT 1 NOT NULL,
+    created_at timestamp(0) without time zone,
+    updated_at timestamp(0) without time zone
+);
+
+
+--
+-- Name: webhook_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.webhook_logs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: webhook_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.webhook_logs_id_seq OWNED BY public.webhook_logs.id;
+
+
+--
+-- Name: activity_metrics_2026_12; Type: TABLE ATTACH; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_metrics_partitioned ATTACH PARTITION public.activity_metrics_2026_12 FOR VALUES FROM ('2026-12-01') TO ('2027-01-01');
+
+
+--
+-- Name: activity_metrics_2027_01; Type: TABLE ATTACH; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_metrics_partitioned ATTACH PARTITION public.activity_metrics_2027_01 FOR VALUES FROM ('2027-01-01') TO ('2027-02-01');
+
+
+--
+-- Name: access_reviews id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.access_reviews ALTER COLUMN id SET DEFAULT nextval('public.access_reviews_id_seq'::regclass);
+
+
+--
+-- Name: accounting_periods id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.accounting_periods ALTER COLUMN id SET DEFAULT nextval('public.accounting_periods_id_seq'::regclass);
+
+
+--
+-- Name: activity_metrics_partitioned id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_metrics_partitioned ALTER COLUMN id SET DEFAULT nextval('public.activity_metrics_partitioned_id_seq'::regclass);
+
+
+--
 -- Name: approval_comments id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -781,6 +1839,55 @@ ALTER TABLE ONLY public.audit_logs ALTER COLUMN id SET DEFAULT nextval('public.a
 
 
 --
+-- Name: audit_logs_archive id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_logs_archive ALTER COLUMN id SET DEFAULT nextval('public.audit_logs_archive_id_seq'::regclass);
+
+
+--
+-- Name: daily_stock_summaries id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.daily_stock_summaries ALTER COLUMN id SET DEFAULT nextval('public.daily_stock_summaries_id_seq'::regclass);
+
+
+--
+-- Name: discount_rules id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.discount_rules ALTER COLUMN id SET DEFAULT nextval('public.discount_rules_id_seq'::regclass);
+
+
+--
+-- Name: email_outbox id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_outbox ALTER COLUMN id SET DEFAULT nextval('public.email_outbox_id_seq'::regclass);
+
+
+--
+-- Name: entity_audit_triggers id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.entity_audit_triggers ALTER COLUMN id SET DEFAULT nextval('public.entity_audit_triggers_id_seq'::regclass);
+
+
+--
+-- Name: error_logs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.error_logs ALTER COLUMN id SET DEFAULT nextval('public.error_logs_id_seq'::regclass);
+
+
+--
+-- Name: external_identities id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.external_identities ALTER COLUMN id SET DEFAULT nextval('public.external_identities_id_seq'::regclass);
+
+
+--
 -- Name: failed_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -788,10 +1895,24 @@ ALTER TABLE ONLY public.failed_jobs ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
+-- Name: idempotency_keys id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys ALTER COLUMN id SET DEFAULT nextval('public.idempotency_keys_id_seq'::regclass);
+
+
+--
 -- Name: jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id_seq'::regclass);
+
+
+--
+-- Name: magic_link_tokens id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.magic_link_tokens ALTER COLUMN id SET DEFAULT nextval('public.magic_link_tokens_id_seq'::regclass);
 
 
 --
@@ -809,10 +1930,24 @@ ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.pay
 
 
 --
+-- Name: permission_change_requests id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permission_change_requests ALTER COLUMN id SET DEFAULT nextval('public.permission_change_requests_id_seq'::regclass);
+
+
+--
 -- Name: personal_access_tokens id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.personal_access_tokens ALTER COLUMN id SET DEFAULT nextval('public.personal_access_tokens_id_seq'::regclass);
+
+
+--
+-- Name: product_versions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_versions ALTER COLUMN id SET DEFAULT nextval('public.product_versions_id_seq'::regclass);
 
 
 --
@@ -823,6 +1958,27 @@ ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.pro
 
 
 --
+-- Name: reference_categories id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_categories ALTER COLUMN id SET DEFAULT nextval('public.reference_categories_id_seq'::regclass);
+
+
+--
+-- Name: reference_units id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_units ALTER COLUMN id SET DEFAULT nextval('public.reference_units_id_seq'::regclass);
+
+
+--
+-- Name: slow_query_logs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.slow_query_logs ALTER COLUMN id SET DEFAULT nextval('public.slow_query_logs_id_seq'::regclass);
+
+
+--
 -- Name: stock_movements id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -830,10 +1986,77 @@ ALTER TABLE ONLY public.stock_movements ALTER COLUMN id SET DEFAULT nextval('pub
 
 
 --
+-- Name: stock_reservations id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_reservations ALTER COLUMN id SET DEFAULT nextval('public.stock_reservations_id_seq'::regclass);
+
+
+--
+-- Name: temporary_permissions id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.temporary_permissions ALTER COLUMN id SET DEFAULT nextval('public.temporary_permissions_id_seq'::regclass);
+
+
+--
+-- Name: trusted_devices id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.trusted_devices ALTER COLUMN id SET DEFAULT nextval('public.trusted_devices_id_seq'::regclass);
+
+
+--
+-- Name: user_favorites id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_favorites ALTER COLUMN id SET DEFAULT nextval('public.user_favorites_id_seq'::regclass);
+
+
+--
 -- Name: users id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
+
+
+--
+-- Name: webhook_logs id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_logs ALTER COLUMN id SET DEFAULT nextval('public.webhook_logs_id_seq'::regclass);
+
+
+--
+-- Data for Name: access_reviews; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.access_reviews (id, reviewer_id, total_users_reviewed, notes, reviewed_at, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: accounting_periods; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.accounting_periods (id, period_ym, is_closed, closed_by, closed_at, notes, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: activity_metrics_2026_12; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.activity_metrics_2026_12 (id, metric_date, module, hit_count) FROM stdin;
+\.
+
+
+--
+-- Data for Name: activity_metrics_2027_01; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.activity_metrics_2027_01 (id, metric_date, module, hit_count) FROM stdin;
+\.
 
 
 --
@@ -848,18 +2071,18 @@ COPY public.approval_comments (id, approval_request_id, user_id, comment, create
 -- Data for Name: approval_requests; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.approval_requests (id, code, type, title, partner_name, warehouse_id, amount, units, status, notes, requested_by, submitted_at, approved_by, reviewed_at, review_note, created_at, updated_at, deleted_at) FROM stdin;
-5	PO-202612-005	po	Pengadaan Deterjen & Pembersih Lantai	PT Wings Surya	cikarang	67300000.00	510	approved	\N	4	2026-12-11 01:59:01	2	2026-12-11 12:59:01	Disetujui sesuai anggaran.	2026-12-11 13:59:01	2026-12-11 13:59:01	\N
-6	TRF-202612-006	transfer	Penyeimbangan Stok Biskuit Kaleng Surabaya	Hub Cikarang -> Surabaya	surabaya	41800000.00	310	approved	\N	3	2026-12-09 17:59:01	1	2026-12-11 12:59:01	Disetujui sesuai anggaran.	2026-12-11 13:59:01	2026-12-11 13:59:01	\N
-7	PO-202612-007	po	Draft Pengadaan Saus & Kecap Manis	PT Unilever Indonesia Tbk	bandung	28900000.00	190	draft	\N	4	\N	\N	\N	\N	2026-12-11 13:59:01	2026-12-11 13:59:01	\N
-8	RET-202612-008	retur	Klaim Retur Kedaluwarsa Batch B2	Minimarket Sejahtera	surabaya	5400000.00	30	rejected	\N	5	2026-12-11 07:59:01	2	2026-12-11 12:59:01	Bukti foto batch belum lengkap.	2026-12-11 13:59:01	2026-12-11 13:59:01	\N
-4	RET-202612-004	retur	Retur Kemasan Rusak Pengiriman Medan	Toko Makmur Jaya Medan	medan	8750000.00	45	approved	\N	5	2026-12-11 11:59:01	2	2026-12-11 14:23:00	Disetujui melalui StockFlow Enterprise.	2026-12-11 13:59:01	2026-12-11 14:23:00	\N
-3	TRF-202612-003	transfer	Relokasi Stok Minuman Kemasan ke Bandung	Hub Cikarang -> Bandung	bandung	34200000.00	280	rejected	\N	3	2026-12-11 06:59:01	2	2026-12-11 14:23:09	Ditolak saat peninjauan.	2026-12-11 13:59:01	2026-12-11 14:23:09	\N
-2	PO-202612-002	po	Pengadaan Susu UHT & Nutrisi Balita	PT Sarihusada Generasi Mahardhika	surabaya	92400000.00	420	rejected	\N	4	2026-12-10 02:59:01	2	2026-12-11 14:23:26	Ditolak saat peninjauan.	2026-12-11 13:59:01	2026-12-11 14:23:26	\N
-1	PO-202612-001	po	Restock Beras Premium & Minyak Goreng Q4	PT Indofood Sukses Makmur	cikarang	148500000.00	650	rejected	\N	4	2026-12-11 06:59:01	2	2026-12-11 14:23:28	Ditolak saat peninjauan.	2026-12-11 13:59:01	2026-12-11 14:23:28	\N
-9	PO-202612-9T7UJ	po	TES	SNA	cikarang	25000000.00	100	pending_approval	\N	4	2026-12-13 13:58:52	\N	\N	\N	2026-12-13 13:58:52	2026-12-13 13:58:52	\N
-10	PO-202612-8CWTI	po	TES	SNA	cikarang	25000000.00	100	pending_approval	\N	4	2026-12-13 13:58:52	\N	\N	\N	2026-12-13 13:58:52	2026-12-13 13:58:52	\N
-11	RET-202612-009	retur	Klaim Retur Produk Susu Kemasan Penyok	Toko Grosir Sumber Rejeki	cikarang	6250000.00	35	approved	\N	5	2026-12-13 21:24:57	6	2026-12-13 14:26:01	Disetujui melalui StockFlow Enterprise.	2026-12-13 21:24:57	2026-12-13 14:26:01	\N
+COPY public.approval_requests (id, code, type, title, partner_name, warehouse_id, amount, units, status, notes, requested_by, submitted_at, approved_by, reviewed_at, review_note, created_at, updated_at, deleted_at, attachment_path, attachment_name) FROM stdin;
+5	PO-202612-005	po	Pengadaan Deterjen & Pembersih Lantai	PT Wings Surya	cikarang	67300000.00	510	approved	\N	4	2026-12-11 01:59:01	2	2026-12-11 12:59:01	Disetujui sesuai anggaran.	2026-12-11 13:59:01	2026-12-11 13:59:01	\N	\N	\N
+6	TRF-202612-006	transfer	Penyeimbangan Stok Biskuit Kaleng Surabaya	Hub Cikarang -> Surabaya	surabaya	41800000.00	310	approved	\N	3	2026-12-09 17:59:01	1	2026-12-11 12:59:01	Disetujui sesuai anggaran.	2026-12-11 13:59:01	2026-12-11 13:59:01	\N	\N	\N
+7	PO-202612-007	po	Draft Pengadaan Saus & Kecap Manis	PT Unilever Indonesia Tbk	bandung	28900000.00	190	draft	\N	4	\N	\N	\N	\N	2026-12-11 13:59:01	2026-12-11 13:59:01	\N	\N	\N
+8	RET-202612-008	retur	Klaim Retur Kedaluwarsa Batch B2	Minimarket Sejahtera	surabaya	5400000.00	30	rejected	\N	5	2026-12-11 07:59:01	2	2026-12-11 12:59:01	Bukti foto batch belum lengkap.	2026-12-11 13:59:01	2026-12-11 13:59:01	\N	\N	\N
+4	RET-202612-004	retur	Retur Kemasan Rusak Pengiriman Medan	Toko Makmur Jaya Medan	medan	8750000.00	45	approved	\N	5	2026-12-11 11:59:01	2	2026-12-11 14:23:00	Disetujui melalui StockFlow Enterprise.	2026-12-11 13:59:01	2026-12-11 14:23:00	\N	\N	\N
+3	TRF-202612-003	transfer	Relokasi Stok Minuman Kemasan ke Bandung	Hub Cikarang -> Bandung	bandung	34200000.00	280	rejected	\N	3	2026-12-11 06:59:01	2	2026-12-11 14:23:09	Ditolak saat peninjauan.	2026-12-11 13:59:01	2026-12-11 14:23:09	\N	\N	\N
+2	PO-202612-002	po	Pengadaan Susu UHT & Nutrisi Balita	PT Sarihusada Generasi Mahardhika	surabaya	92400000.00	420	rejected	\N	4	2026-12-10 02:59:01	2	2026-12-11 14:23:26	Ditolak saat peninjauan.	2026-12-11 13:59:01	2026-12-11 14:23:26	\N	\N	\N
+1	PO-202612-001	po	Restock Beras Premium & Minyak Goreng Q4	PT Indofood Sukses Makmur	cikarang	148500000.00	650	rejected	\N	4	2026-12-11 06:59:01	2	2026-12-11 14:23:28	Ditolak saat peninjauan.	2026-12-11 13:59:01	2026-12-11 14:23:28	\N	\N	\N
+9	PO-202612-9T7UJ	po	TES	SNA	cikarang	25000000.00	100	pending_approval	\N	4	2026-12-13 13:58:52	\N	\N	\N	2026-12-13 13:58:52	2026-12-13 13:58:52	\N	\N	\N
+10	PO-202612-8CWTI	po	TES	SNA	cikarang	25000000.00	100	pending_approval	\N	4	2026-12-13 13:58:52	\N	\N	\N	2026-12-13 13:58:52	2026-12-13 13:58:52	\N	\N	\N
+11	RET-202612-009	retur	Klaim Retur Produk Susu Kemasan Penyok	Toko Grosir Sumber Rejeki	cikarang	6250000.00	35	approved	\N	5	2026-12-13 21:24:57	6	2026-12-13 14:26:01	Disetujui melalui StockFlow Enterprise.	2026-12-13 21:24:57	2026-12-13 14:26:01	\N	\N	\N
 \.
 
 
@@ -937,6 +2160,16 @@ COPY public.audit_logs (id, sequence_no, actor_id, actor_email, actor_role, even
 67	67	1	admin@stockflow.id	super_admin	ai.query	ai	AiAssistant	super_admin	127.0.0.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36	{"engine": "gemini-3.5-flash-lite", "context_keys": ["role", "role_code", "allowed_modules", "approval_authority", "generated_at_utc", "total_active_sku", "total_stock_units", "low_stock_skus", "warehouses", "approvals", "overdue_invoices"], "question_preview": "SKU apa saja yang stoknya menipis?"}	df64472af2efab7531821f09df5c34d2fa194c34ffbdfb43c6c7506126dd0efb	1b70567b8cbf9994714fa2147b7fcdbe55ba10c4db46eadca8131446e4ace7cb	2026-12-14 05:14:25.176797
 68	68	1	admin@stockflow.id	super_admin	ai.query	ai	AiAssistant	super_admin	127.0.0.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36	{"engine": "gemini-3.5-flash-lite", "context_keys": ["role", "role_code", "allowed_modules", "approval_authority", "generated_at_utc", "total_active_sku", "total_stock_units", "low_stock_skus", "warehouses", "approvals", "overdue_invoices"], "question_preview": "tugas saya apa ya?"}	1b70567b8cbf9994714fa2147b7fcdbe55ba10c4db46eadca8131446e4ace7cb	8681b9ea80d9582f61e61204e635ab1c019b36cafb096a125f5bab903537ad25	2026-12-14 05:14:40.134837
 69	69	1	admin@stockflow.id	super_admin	auth.logout	auth	User	1	127.0.0.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36	[]	8681b9ea80d9582f61e61204e635ab1c019b36cafb096a125f5bab903537ad25	e65df0c7b76aec75349f0400986cc218d4f8f41687397852b8447c130f6e0402	2026-12-14 05:14:53.414499
+70	70	2	direktur@stockflow.id	owner	auth.login.success	auth	User	2	127.0.0.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36	{"role": "owner"}	e65df0c7b76aec75349f0400986cc218d4f8f41687397852b8447c130f6e0402	112578acaea6873ecf2a384404a5804372a6f415ca0561eb51b5eee51f6fa2cc	2026-12-18 03:07:20.961951
+71	71	2	direktur@stockflow.id	owner	auth.logout	auth	User	2	127.0.0.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36	[]	112578acaea6873ecf2a384404a5804372a6f415ca0561eb51b5eee51f6fa2cc	485f303ccee257f4cac12e9d5d65dd216d8984f7306d25c07083a471c7fb00f5	2026-12-18 03:07:43.743904
+\.
+
+
+--
+-- Data for Name: audit_logs_archive; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.audit_logs_archive (id, original_sequence_no, event_type, module, actor_email, payload, record_hash, archived_at) FROM stdin;
 \.
 
 
@@ -945,23 +2178,23 @@ COPY public.audit_logs (id, sequence_no, actor_id, actor_email, actor_role, even
 --
 
 COPY public.cache (key, value, expiration) FROM stdin;
-laravel-cache-5c785c036466adea360111aa28563bfd556b5fba	i:2;	1797225286
 laravel-cache-ac3478d69a3c81fa62e60f5c3696165a4e5e6ac4:timer	i:1797176337;	1797176337
 laravel-cache-ac3478d69a3c81fa62e60f5c3696165a4e5e6ac4	i:2;	1797176337
 laravel-cache-dashboard_summary_cikarang	YToxNTp7czo5OiJ0b3RhbF9za3UiO2k6MzA7czoxMToidG90YWxfdW5pdHMiO2k6NDY4NjtzOjE3OiJ0b3RhbF9zdG9ja192YWx1ZSI7ZDoxMzI0MzM1MDAwO3M6MTU6Imxvd19zdG9ja19jb3VudCI7aTo0O3M6OToiYXBwcm92YWxzIjthOjQ6e3M6NToiZHJhZnQiO2k6MDtzOjE2OiJwZW5kaW5nX2FwcHJvdmFsIjtpOjI7czo4OiJhcHByb3ZlZCI7aToyO3M6ODoicmVqZWN0ZWQiO2k6MTt9czoxOToid2FyZWhvdXNlX2FwcHJvdmFscyI7YToyOntzOjE2OiJwZW5kaW5nX2FwcHJvdmFsIjtpOjA7czo4OiJhcHByb3ZlZCI7aToxO31zOjEyOiJwb19hcHByb3ZhbHMiO2E6Mjp7czoxNjoicGVuZGluZ19hcHByb3ZhbCI7aToyO3M6ODoiYXBwcm92ZWQiO2k6MTt9czoxNToicmV0dXJfYXBwcm92YWxzIjthOjI6e3M6MTY6InBlbmRpbmdfYXBwcm92YWwiO2k6MDtzOjg6ImFwcHJvdmVkIjtpOjE7fXM6MTk6InBheWFibGVfb3V0c3RhbmRpbmciO2Q6MTQ4NTAwMDAwO3M6MjI6InJlY2VpdmFibGVfb3V0c3RhbmRpbmciO2Q6MDtzOjE5OiJvdmVyZHVlX291dHN0YW5kaW5nIjtkOjA7czoxNToiYXVkaXRfbG9nX2NvdW50IjtpOjc7czoxMjoiYmFja3VwX2NvdW50IjtpOjI7czoxMDoid2FyZWhvdXNlcyI7TzozOToiSWxsdW1pbmF0ZVxEYXRhYmFzZVxFbG9xdWVudFxDb2xsZWN0aW9uIjoyOntzOjg6IgAqAGl0ZW1zIjthOjQ6e2k6MDtPOjIwOiJBcHBcTW9kZWxzXFdhcmVob3VzZSI6MzM6e3M6MTM6IgAqAGNvbm5lY3Rpb24iO3M6NToicGdzcWwiO3M6ODoiACoAdGFibGUiO3M6MTA6IndhcmVob3VzZXMiO3M6MTM6IgAqAHByaW1hcnlLZXkiO3M6MjoiaWQiO3M6MTA6IgAqAGtleVR5cGUiO3M6Njoic3RyaW5nIjtzOjEyOiJpbmNyZW1lbnRpbmciO2I6MDtzOjc6IgAqAHdpdGgiO2E6MDp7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	1797173070
 laravel-cache-356a192b7913b04c54574d18c28d46e6395428ab	i:10;	1797225288
+laravel-cache-5c785c036466adea360111aa28563bfd556b5fba:timer	i:1797563299;	1797563299
+laravel-cache-5c785c036466adea360111aa28563bfd556b5fba	i:1;	1797563299
+laravel-cache-da4b9237bacccdf19c0760cab7aec4a8359010b0:timer	i:1797563302;	1797563302
+laravel-cache-da4b9237bacccdf19c0760cab7aec4a8359010b0	i:2;	1797563302
+laravel-cache-dashboard_summary_all	YToxNTp7czo5OiJ0b3RhbF9za3UiO2k6MTIwO3M6MTE6InRvdGFsX3VuaXRzIjtpOjE5MDY4O3M6MTc6InRvdGFsX3N0b2NrX3ZhbHVlIjtkOjU0NjIzMzAwMDA7czoxNToibG93X3N0b2NrX2NvdW50IjtpOjE3O3M6OToiYXBwcm92YWxzIjthOjQ6e3M6NToiZHJhZnQiO2k6MTtzOjE2OiJwZW5kaW5nX2FwcHJvdmFsIjtpOjI7czo4OiJhcHByb3ZlZCI7aTo0O3M6ODoicmVqZWN0ZWQiO2k6NDt9czoxOToid2FyZWhvdXNlX2FwcHJvdmFscyI7YToyOntzOjE2OiJwZW5kaW5nX2FwcHJvdmFsIjtpOjA7czo4OiJhcHByb3ZlZCI7aTozO31zOjEyOiJwb19hcHByb3ZhbHMiO2E6Mjp7czoxNjoicGVuZGluZ19hcHByb3ZhbCI7aToyO3M6ODoiYXBwcm92ZWQiO2k6MTt9czoxNToicmV0dXJfYXBwcm92YWxzIjthOjI6e3M6MTY6InBlbmRpbmdfYXBwcm92YWwiO2k6MDtzOjg6ImFwcHJvdmVkIjtpOjI7fXM6MTk6InBheWFibGVfb3V0c3RhbmRpbmciO2Q6MjUwNDAwMDAwO3M6MjI6InJlY2VpdmFibGVfb3V0c3RhbmRpbmciO2Q6NjM4MDAwMDA7czoxOToib3ZlcmR1ZV9vdXRzdGFuZGluZyI7ZDo3MjQwMDAwMDtzOjE1OiJhdWRpdF9sb2dfY291bnQiO2k6NzA7czoxMjoiYmFja3VwX2NvdW50IjtpOjI7czoxMDoid2FyZWhvdXNlcyI7TzozOToiSWxsdW1pbmF0ZVxEYXRhYmFzZVxFbG9xdWVudFxDb2xsZWN0aW9uIjoyOntzOjg6IgAqAGl0ZW1zIjthOjQ6e2k6MDtPOjIwOiJBcHBcTW9kZWxzXFdhcmVob3VzZSI6MzM6e3M6MTM6IgAqAGNvbm5lY3Rpb24iO3M6NToicGdzcWwiO3M6ODoiACoAdGFibGUiO3M6MTA6IndhcmVob3VzZXMiO3M6MTM6IgAqAHByaW1hcnlLZXkiO3M6MjoiaWQiO3M6MTA6IgAqAGtleVR5cGUiO3M6Njoic3RyaW5nIjtzOjEyOiJpbmNyZW1lbnRpbmciO2I6MDtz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	1797563304
 laravel-cache-c1dfd96eea8cc2b62785275bca38ac261256e278:timer	i:1797176486;	1797176486
 laravel-cache-executive_report_summary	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	1797175511
 laravel-cache-c1dfd96eea8cc2b62785275bca38ac261256e278	i:6;	1797176486
 laravel-cache-1b6453892473a467d07372d45eb05abc2031647a:timer	i:1797176214;	1797176214
-laravel-cache-da4b9237bacccdf19c0760cab7aec4a8359010b0:timer	i:1797175567;	1797175567
-laravel-cache-da4b9237bacccdf19c0760cab7aec4a8359010b0	i:4;	1797175567
 laravel-cache-77de68daecd823babbb58edb1c8e14d7106e83bb:timer	i:1797175591;	1797175591
 laravel-cache-1b6453892473a467d07372d45eb05abc2031647a	i:6;	1797176214
 laravel-cache-77de68daecd823babbb58edb1c8e14d7106e83bb	i:4;	1797175591
-laravel-cache-5c785c036466adea360111aa28563bfd556b5fba:timer	i:1797225286;	1797225286
 laravel-cache-356a192b7913b04c54574d18c28d46e6395428ab:timer	i:1797225288;	1797225288
-laravel-cache-dashboard_summary_all	YToxNTp7czo5OiJ0b3RhbF9za3UiO2k6MTIwO3M6MTE6InRvdGFsX3VuaXRzIjtpOjE5MDY4O3M6MTc6InRvdGFsX3N0b2NrX3ZhbHVlIjtkOjU0NjIzMzAwMDA7czoxNToibG93X3N0b2NrX2NvdW50IjtpOjE3O3M6OToiYXBwcm92YWxzIjthOjQ6e3M6NToiZHJhZnQiO2k6MTtzOjE2OiJwZW5kaW5nX2FwcHJvdmFsIjtpOjI7czo4OiJhcHByb3ZlZCI7aTo0O3M6ODoicmVqZWN0ZWQiO2k6NDt9czoxOToid2FyZWhvdXNlX2FwcHJvdmFscyI7YToyOntzOjE2OiJwZW5kaW5nX2FwcHJvdmFsIjtpOjA7czo4OiJhcHByb3ZlZCI7aTozO31zOjEyOiJwb19hcHByb3ZhbHMiO2E6Mjp7czoxNjoicGVuZGluZ19hcHByb3ZhbCI7aToyO3M6ODoiYXBwcm92ZWQiO2k6MTt9czoxNToicmV0dXJfYXBwcm92YWxzIjthOjI6e3M6MTY6InBlbmRpbmdfYXBwcm92YWwiO2k6MDtzOjg6ImFwcHJvdmVkIjtpOjI7fXM6MTk6InBheWFibGVfb3V0c3RhbmRpbmciO2Q6MjUwNDAwMDAwO3M6MjI6InJlY2VpdmFibGVfb3V0c3RhbmRpbmciO2Q6NjM4MDAwMDA7czoxOToib3ZlcmR1ZV9vdXRzdGFuZGluZyI7ZDo3MjQwMDAwMDtzOjE1OiJhdWRpdF9sb2dfY291bnQiO2k6NjQ7czoxMjoiYmFja3VwX2NvdW50IjtpOjI7czoxMDoid2FyZWhvdXNlcyI7TzozOToiSWxsdW1pbmF0ZVxEYXRhYmFzZVxFbG9xdWVudFxDb2xsZWN0aW9uIjoyOntzOjg6IgAqAGl0ZW1zIjthOjQ6e2k6MDtPOjIwOiJBcHBcTW9kZWxzXFdhcmVob3VzZSI6MzM6e3M6MTM6IgAqAGNvbm5lY3Rpb24iO3M6NToicGdzcWwiO3M6ODoiACoAdGFibGUiO3M6MTA6IndhcmVob3VzZXMiO3M6MTM6IgAqAHByaW1hcnlLZXkiO3M6MjoiaWQiO3M6MTA6IgAqAGtleVR5cGUiO3M6Njoic3RyaW5nIjtzOjEyOiJpbmNyZW1lbnRpbmciO2I6MDtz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	1797225289
 \.
 
 
@@ -974,10 +2207,68 @@ COPY public.cache_locks (key, owner, expiration) FROM stdin;
 
 
 --
+-- Data for Name: daily_stock_summaries; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.daily_stock_summaries (id, summary_date, warehouse_id, sku_count, total_units, stock_value, low_stock_count, generated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: discount_rules; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.discount_rules (id, code, name, discount_percent, min_amount, is_active, starts_at, ends_at, created_at, updated_at) FROM stdin;
+1	GROSIR5	Diskon Pembelian Grosir 5%	5.00	10000000.00	t	2026-12-17 03:36:14	2027-06-18 03:36:14	2026-12-18 03:36:14	2026-12-18 03:36:14
+2	PROMO10	Promo Mitra Distributor 10%	10.00	50000000.00	t	2026-12-17 03:36:14	2027-06-18 03:36:14	2026-12-18 03:36:14	2026-12-18 03:36:14
+\.
+
+
+--
+-- Data for Name: email_outbox; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.email_outbox (id, recipient, subject, body, status, sent_at, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: entity_audit_triggers; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.entity_audit_triggers (id, table_name, operation, record_id, old_data, new_data, changed_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: error_logs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.error_logs (id, level, context, message, meta, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: external_identities; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.external_identities (id, user_id, provider, provider_user_id, provider_email, created_at, updated_at) FROM stdin;
+\.
+
+
+--
 -- Data for Name: failed_jobs; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 COPY public.failed_jobs (id, uuid, connection, queue, payload, exception, failed_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: idempotency_keys; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.idempotency_keys (id, key, user_id, endpoint, status_code, response_json, expires_at, created_at, updated_at) FROM stdin;
 \.
 
 
@@ -994,6 +2285,14 @@ COPY public.job_batches (id, name, total_jobs, pending_jobs, failed_jobs, failed
 --
 
 COPY public.jobs (id, queue, payload, attempts, reserved_at, available_at, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: magic_link_tokens; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.magic_link_tokens (id, email, token_hash, expires_at, used_at, created_at, updated_at) FROM stdin;
 \.
 
 
@@ -1015,6 +2314,10 @@ COPY public.migrations (id, migration, batch) FROM stdin;
 11	2026_12_13_150001_add_database_logic_to_postgresql	5
 12	2026_12_14_120001_add_stored_procedure_and_comments	6
 13	2026_12_14_130001_add_two_factor_to_users	7
+14	2026_12_18_100001_add_advanced_pbd_logic	8
+15	2026_12_18_100002_add_enterprise_workflow_tables	8
+16	2026_12_18_120001_add_zero_gap_tables	9
+17	2026_12_18_130001_add_reservations_and_discounts	10
 \.
 
 
@@ -1043,11 +2346,27 @@ COPY public.payments (id, invoice_no, direction, party_name, warehouse_id, total
 
 
 --
+-- Data for Name: permission_change_requests; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.permission_change_requests (id, user_id, requested_role, reason, status, requested_by, reviewed_by, reviewed_at, created_at, updated_at) FROM stdin;
+\.
+
+
+--
 -- Data for Name: personal_access_tokens; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 COPY public.personal_access_tokens (id, tokenable_type, tokenable_id, name, token, abilities, last_used_at, expires_at, created_at, updated_at) FROM stdin;
 16	App\\Models\\User	6	stockflow-web	ac92cafbe84e65a8cb3d5c40de4e64d8145b2e0531d15b28571000500256cc1c	["role:finance"]	2026-12-13 15:40:58	2026-12-14 03:38:18	2026-12-13 15:38:18	2026-12-13 15:40:58
+\.
+
+
+--
+-- Data for Name: product_versions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.product_versions (id, product_id, version_no, snapshot_json, changed_by, created_at) FROM stdin;
 \.
 
 
@@ -1180,11 +2499,44 @@ COPY public.products (id, sku, name, category, warehouse_id, stock_qty, min_stoc
 
 
 --
+-- Data for Name: reference_categories; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.reference_categories (id, code, name, created_at, updated_at) FROM stdin;
+1	SEMBAKO	Sembako & Bahan Pokok	2026-12-18 03:21:28	2026-12-18 03:21:28
+2	MINUMAN	Minuman Kemasan	2026-12-18 03:21:28	2026-12-18 03:21:28
+3	SNACK	Makanan Ringan	2026-12-18 03:21:28	2026-12-18 03:21:28
+4	ATK	Perlengkapan & Kebersihan	2026-12-18 03:21:28	2026-12-18 03:21:28
+\.
+
+
+--
+-- Data for Name: reference_units; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.reference_units (id, code, name, created_at, updated_at) FROM stdin;
+1	KTN	Karton	2026-12-18 03:21:28	2026-12-18 03:21:28
+2	SAK	Sak	2026-12-18 03:21:28	2026-12-18 03:21:28
+3	PCS	Pcs	2026-12-18 03:21:28	2026-12-18 03:21:28
+4	BOX	Box	2026-12-18 03:21:28	2026-12-18 03:21:28
+\.
+
+
+--
 -- Data for Name: sessions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 COPY public.sessions (id, user_id, ip_address, user_agent, payload, last_activity) FROM stdin;
 ynuscO4PfSgbCs4WVsOOoJjeCxPTJJp81Wxe8vZv	\N	127.0.0.1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36	YTozOntzOjY6Il90b2tlbiI7czo0MDoib3lXUlpndUQwa1pSMkl4ZmhKdFBNRVc3Qk9DdjYwN01ENDkxVVc3WiI7czo5OiJfcHJldmlvdXMiO2E6Mjp7czozOiJ1cmwiO3M6MjE6Imh0dHA6Ly8xMjcuMC4wLjE6ODAwMCI7czo1OiJyb3V0ZSI7Tjt9czo2OiJfZmxhc2giO2E6Mjp7czozOiJvbGQiO2E6MDp7fXM6MzoibmV3IjthOjA6e319fQ==	1796997811
+\.
+
+
+--
+-- Data for Name: slow_query_logs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.slow_query_logs (id, sql_text, duration_ms, recorded_at) FROM stdin;
+1	select exists (select 1 from pg_class c, pg_namespace n where n.nspname = current_schema() and c.relname = 'migrations' and c.relkind in ('r', 'p') and n.oid = c.relnamespace)	153.99	2026-12-18 03:36:14
 \.
 
 
@@ -1197,16 +2549,48 @@ COPY public.stock_movements (id, reference_no, movement_type, product_id, wareho
 
 
 --
+-- Data for Name: stock_reservations; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.stock_reservations (id, product_id, warehouse_id, qty, reserved_by, expires_at, status, notes, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: temporary_permissions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.temporary_permissions (id, user_id, module, access_level, expires_at, granted_by, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: trusted_devices; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.trusted_devices (id, user_id, device_name, ip_address, last_seen_at, revoked_at, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: user_favorites; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.user_favorites (id, user_id, name, module, filters_json, created_at, updated_at) FROM stdin;
+\.
+
+
+--
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.users (id, name, email, email_verified_at, password, remember_token, created_at, updated_at, role, role_label, department, initials, is_active, failed_login_attempts, locked_until, last_login_at, two_factor_enabled) FROM stdin;
-1	Raka Pratama	admin@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-14 05:14:12	super_admin	Super Admin	Sistem & Operasional TI	RP	t	0	\N	2026-12-14 05:14:12	f
-2	Hendra Wijaya	direktur@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:23:05	owner	Owner / Director	Direksi Eksekutif	HW	t	0	\N	2026-12-13 15:23:05	f
-3	Budi Santoso	gudang@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:25:30	admin_gudang	Admin Gudang	Logistik & Pergudangan	BS	t	0	\N	2026-12-13 15:25:30	f
-4	Siti Rahmawati	purchasing@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:26:05	purchasing	Purchasing	Pengadaan & Relasi Supplier	SR	t	0	\N	2026-12-13 15:26:05	f
-5	Dimas Kusuma	sales@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:36:42	sales	Sales	Penjualan Grosir & B2B	DK	t	0	\N	2026-12-13 15:36:42	f
-6	Ratna Dewi	finance@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:38:18	finance	Finance	Keuangan & Akuntansi	RD	t	0	\N	2026-12-13 15:38:18	f
+COPY public.users (id, name, email, email_verified_at, password, remember_token, created_at, updated_at, role, role_label, department, initials, is_active, failed_login_attempts, locked_until, last_login_at, two_factor_enabled, notification_prefs, notifications_read_at, encrypted_identity_note) FROM stdin;
+1	Raka Pratama	admin@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-14 05:14:12	super_admin	Super Admin	Sistem & Operasional TI	RP	t	0	\N	2026-12-14 05:14:12	f	\N	\N	\N
+2	Hendra Wijaya	direktur@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-18 03:07:20	owner	Owner / Director	Direksi Eksekutif	HW	t	0	\N	2026-12-18 03:07:20	f	\N	\N	\N
+3	Budi Santoso	gudang@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:25:30	admin_gudang	Admin Gudang	Logistik & Pergudangan	BS	t	0	\N	2026-12-13 15:25:30	f	\N	\N	\N
+4	Siti Rahmawati	purchasing@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:26:05	purchasing	Purchasing	Pengadaan & Relasi Supplier	SR	t	0	\N	2026-12-13 15:26:05	f	\N	\N	\N
+5	Dimas Kusuma	sales@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:36:42	sales	Sales	Penjualan Grosir & B2B	DK	t	0	\N	2026-12-13 15:36:42	f	\N	\N	\N
+6	Ratna Dewi	finance@stockflow.id	\N	$2y$12$8tY7lbd.XdzKSqlKAnNuNO45bxooKLFLNm9/I2dm/J4QZaG39KJPa	\N	2026-12-11 13:59:00	2026-12-13 15:38:18	finance	Finance	Keuangan & Akuntansi	RD	t	0	\N	2026-12-13 15:38:18	f	\N	\N	\N
 \.
 
 
@@ -1214,12 +2598,41 @@ COPY public.users (id, name, email, email_verified_at, password, remember_token,
 -- Data for Name: warehouses; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.warehouses (id, name, city, capacity_units, created_at, updated_at) FROM stdin;
-cikarang	Gudang Pusat Cikarang	Bekasi	60000	2026-12-11 13:59:00	2026-12-11 13:59:00
-surabaya	Gudang Regional Surabaya	Surabaya	45000	2026-12-11 13:59:00	2026-12-11 13:59:00
-bandung	Gudang Cabang Bandung	Bandung	30000	2026-12-11 13:59:00	2026-12-11 13:59:00
-medan	Gudang Cabang Medan	Medan	25000	2026-12-11 13:59:00	2026-12-11 13:59:00
+COPY public.warehouses (id, name, city, capacity_units, created_at, updated_at, parent_warehouse_id) FROM stdin;
+cikarang	Gudang Pusat Cikarang	Bekasi	60000	2026-12-11 13:59:00	2026-12-11 13:59:00	\N
+surabaya	Gudang Regional Surabaya	Surabaya	45000	2026-12-11 13:59:00	2026-12-11 13:59:00	\N
+bandung	Gudang Cabang Bandung	Bandung	30000	2026-12-11 13:59:00	2026-12-11 13:59:00	\N
+medan	Gudang Cabang Medan	Medan	25000	2026-12-11 13:59:00	2026-12-11 13:59:00	\N
 \.
+
+
+--
+-- Data for Name: webhook_logs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.webhook_logs (id, event_type, target_url, payload, signature, status, attempts, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Name: access_reviews_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.access_reviews_id_seq', 1, false);
+
+
+--
+-- Name: accounting_periods_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.accounting_periods_id_seq', 1, false);
+
+
+--
+-- Name: activity_metrics_partitioned_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.activity_metrics_partitioned_id_seq', 1, false);
 
 
 --
@@ -1237,10 +2650,59 @@ SELECT pg_catalog.setval('public.approval_requests_id_seq', 11, true);
 
 
 --
+-- Name: audit_logs_archive_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.audit_logs_archive_id_seq', 1, false);
+
+
+--
 -- Name: audit_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.audit_logs_id_seq', 69, true);
+SELECT pg_catalog.setval('public.audit_logs_id_seq', 71, true);
+
+
+--
+-- Name: daily_stock_summaries_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.daily_stock_summaries_id_seq', 1, false);
+
+
+--
+-- Name: discount_rules_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.discount_rules_id_seq', 2, true);
+
+
+--
+-- Name: email_outbox_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.email_outbox_id_seq', 1, false);
+
+
+--
+-- Name: entity_audit_triggers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.entity_audit_triggers_id_seq', 1, false);
+
+
+--
+-- Name: error_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.error_logs_id_seq', 1, false);
+
+
+--
+-- Name: external_identities_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.external_identities_id_seq', 1, false);
 
 
 --
@@ -1251,6 +2713,13 @@ SELECT pg_catalog.setval('public.failed_jobs_id_seq', 1, false);
 
 
 --
+-- Name: idempotency_keys_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.idempotency_keys_id_seq', 1, false);
+
+
+--
 -- Name: jobs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
@@ -1258,10 +2727,17 @@ SELECT pg_catalog.setval('public.jobs_id_seq', 1, false);
 
 
 --
+-- Name: magic_link_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.magic_link_tokens_id_seq', 1, false);
+
+
+--
 -- Name: migrations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.migrations_id_seq', 13, true);
+SELECT pg_catalog.setval('public.migrations_id_seq', 17, true);
 
 
 --
@@ -1272,10 +2748,24 @@ SELECT pg_catalog.setval('public.payments_id_seq', 8, true);
 
 
 --
+-- Name: permission_change_requests_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.permission_change_requests_id_seq', 1, false);
+
+
+--
 -- Name: personal_access_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.personal_access_tokens_id_seq', 19, true);
+SELECT pg_catalog.setval('public.personal_access_tokens_id_seq', 20, true);
+
+
+--
+-- Name: product_versions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.product_versions_id_seq', 1, false);
 
 
 --
@@ -1286,6 +2776,27 @@ SELECT pg_catalog.setval('public.products_id_seq', 120, true);
 
 
 --
+-- Name: reference_categories_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.reference_categories_id_seq', 4, true);
+
+
+--
+-- Name: reference_units_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.reference_units_id_seq', 4, true);
+
+
+--
+-- Name: slow_query_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.slow_query_logs_id_seq', 1, true);
+
+
+--
 -- Name: stock_movements_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
@@ -1293,10 +2804,93 @@ SELECT pg_catalog.setval('public.stock_movements_id_seq', 1, false);
 
 
 --
+-- Name: stock_reservations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.stock_reservations_id_seq', 1, false);
+
+
+--
+-- Name: temporary_permissions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.temporary_permissions_id_seq', 1, false);
+
+
+--
+-- Name: trusted_devices_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.trusted_devices_id_seq', 1, false);
+
+
+--
+-- Name: user_favorites_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.user_favorites_id_seq', 1, false);
+
+
+--
 -- Name: users_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
 SELECT pg_catalog.setval('public.users_id_seq', 6, true);
+
+
+--
+-- Name: webhook_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.webhook_logs_id_seq', 1, false);
+
+
+--
+-- Name: access_reviews access_reviews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.access_reviews
+    ADD CONSTRAINT access_reviews_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: accounting_periods accounting_periods_period_ym_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.accounting_periods
+    ADD CONSTRAINT accounting_periods_period_ym_unique UNIQUE (period_ym);
+
+
+--
+-- Name: accounting_periods accounting_periods_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.accounting_periods
+    ADD CONSTRAINT accounting_periods_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: activity_metrics_partitioned activity_metrics_partitioned_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_metrics_partitioned
+    ADD CONSTRAINT activity_metrics_partitioned_pkey PRIMARY KEY (id, metric_date);
+
+
+--
+-- Name: activity_metrics_2026_12 activity_metrics_2026_12_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_metrics_2026_12
+    ADD CONSTRAINT activity_metrics_2026_12_pkey PRIMARY KEY (id, metric_date);
+
+
+--
+-- Name: activity_metrics_2027_01 activity_metrics_2027_01_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.activity_metrics_2027_01
+    ADD CONSTRAINT activity_metrics_2027_01_pkey PRIMARY KEY (id, metric_date);
 
 
 --
@@ -1321,6 +2915,14 @@ ALTER TABLE ONLY public.approval_requests
 
 ALTER TABLE ONLY public.approval_requests
     ADD CONSTRAINT approval_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: audit_logs_archive audit_logs_archive_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.audit_logs_archive
+    ADD CONSTRAINT audit_logs_archive_pkey PRIMARY KEY (id);
 
 
 --
@@ -1364,6 +2966,78 @@ ALTER TABLE ONLY public.cache
 
 
 --
+-- Name: daily_stock_summaries daily_stock_summaries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.daily_stock_summaries
+    ADD CONSTRAINT daily_stock_summaries_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: daily_stock_summaries daily_stock_summaries_summary_date_warehouse_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.daily_stock_summaries
+    ADD CONSTRAINT daily_stock_summaries_summary_date_warehouse_id_unique UNIQUE (summary_date, warehouse_id);
+
+
+--
+-- Name: discount_rules discount_rules_code_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.discount_rules
+    ADD CONSTRAINT discount_rules_code_unique UNIQUE (code);
+
+
+--
+-- Name: discount_rules discount_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.discount_rules
+    ADD CONSTRAINT discount_rules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: email_outbox email_outbox_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_outbox
+    ADD CONSTRAINT email_outbox_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: entity_audit_triggers entity_audit_triggers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.entity_audit_triggers
+    ADD CONSTRAINT entity_audit_triggers_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: error_logs error_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.error_logs
+    ADD CONSTRAINT error_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: external_identities external_identities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.external_identities
+    ADD CONSTRAINT external_identities_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: external_identities external_identities_provider_provider_user_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.external_identities
+    ADD CONSTRAINT external_identities_provider_provider_user_id_unique UNIQUE (provider, provider_user_id);
+
+
+--
 -- Name: failed_jobs failed_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1380,6 +3054,22 @@ ALTER TABLE ONLY public.failed_jobs
 
 
 --
+-- Name: idempotency_keys idempotency_keys_key_user_id_endpoint_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_key_user_id_endpoint_unique UNIQUE (key, user_id, endpoint);
+
+
+--
+-- Name: idempotency_keys idempotency_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: job_batches job_batches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1393,6 +3083,22 @@ ALTER TABLE ONLY public.job_batches
 
 ALTER TABLE ONLY public.jobs
     ADD CONSTRAINT jobs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: magic_link_tokens magic_link_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.magic_link_tokens
+    ADD CONSTRAINT magic_link_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: magic_link_tokens magic_link_tokens_token_hash_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.magic_link_tokens
+    ADD CONSTRAINT magic_link_tokens_token_hash_unique UNIQUE (token_hash);
 
 
 --
@@ -1428,6 +3134,14 @@ ALTER TABLE ONLY public.payments
 
 
 --
+-- Name: permission_change_requests permission_change_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permission_change_requests
+    ADD CONSTRAINT permission_change_requests_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: personal_access_tokens personal_access_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1441,6 +3155,14 @@ ALTER TABLE ONLY public.personal_access_tokens
 
 ALTER TABLE ONLY public.personal_access_tokens
     ADD CONSTRAINT personal_access_tokens_token_unique UNIQUE (token);
+
+
+--
+-- Name: product_versions product_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_versions
+    ADD CONSTRAINT product_versions_pkey PRIMARY KEY (id);
 
 
 --
@@ -1460,11 +3182,67 @@ ALTER TABLE ONLY public.products
 
 
 --
+-- Name: reference_categories reference_categories_code_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_categories
+    ADD CONSTRAINT reference_categories_code_unique UNIQUE (code);
+
+
+--
+-- Name: reference_categories reference_categories_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_categories
+    ADD CONSTRAINT reference_categories_name_unique UNIQUE (name);
+
+
+--
+-- Name: reference_categories reference_categories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_categories
+    ADD CONSTRAINT reference_categories_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: reference_units reference_units_code_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_units
+    ADD CONSTRAINT reference_units_code_unique UNIQUE (code);
+
+
+--
+-- Name: reference_units reference_units_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_units
+    ADD CONSTRAINT reference_units_name_unique UNIQUE (name);
+
+
+--
+-- Name: reference_units reference_units_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.reference_units
+    ADD CONSTRAINT reference_units_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: slow_query_logs slow_query_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.slow_query_logs
+    ADD CONSTRAINT slow_query_logs_pkey PRIMARY KEY (id);
 
 
 --
@@ -1481,6 +3259,38 @@ ALTER TABLE ONLY public.stock_movements
 
 ALTER TABLE ONLY public.stock_movements
     ADD CONSTRAINT stock_movements_reference_no_unique UNIQUE (reference_no);
+
+
+--
+-- Name: stock_reservations stock_reservations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_reservations
+    ADD CONSTRAINT stock_reservations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: temporary_permissions temporary_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.temporary_permissions
+    ADD CONSTRAINT temporary_permissions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: trusted_devices trusted_devices_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.trusted_devices
+    ADD CONSTRAINT trusted_devices_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: user_favorites user_favorites_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_favorites
+    ADD CONSTRAINT user_favorites_pkey PRIMARY KEY (id);
 
 
 --
@@ -1505,6 +3315,14 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.warehouses
     ADD CONSTRAINT warehouses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: webhook_logs webhook_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webhook_logs
+    ADD CONSTRAINT webhook_logs_pkey PRIMARY KEY (id);
 
 
 --
@@ -1613,10 +3431,24 @@ CREATE INDEX cache_locks_expiration_index ON public.cache_locks USING btree (exp
 
 
 --
+-- Name: idx_products_fts; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_products_fts ON public.products USING gin (to_tsvector('simple'::regconfig, (((((((COALESCE(sku, ''::character varying))::text || ' '::text) || (COALESCE(name, ''::character varying))::text) || ' '::text) || (COALESCE(category, ''::character varying))::text) || ' '::text) || (COALESCE(supplier_name, ''::character varying))::text)));
+
+
+--
 -- Name: jobs_queue_index; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue);
+
+
+--
+-- Name: magic_link_tokens_email_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX magic_link_tokens_email_index ON public.magic_link_tokens USING btree (email);
 
 
 --
@@ -1753,6 +3585,27 @@ CREATE INDEX users_role_index ON public.users USING btree (role);
 
 
 --
+-- Name: activity_metrics_2026_12_pkey; Type: INDEX ATTACH; Schema: public; Owner: -
+--
+
+ALTER INDEX public.activity_metrics_partitioned_pkey ATTACH PARTITION public.activity_metrics_2026_12_pkey;
+
+
+--
+-- Name: activity_metrics_2027_01_pkey; Type: INDEX ATTACH; Schema: public; Owner: -
+--
+
+ALTER INDEX public.activity_metrics_partitioned_pkey ATTACH PARTITION public.activity_metrics_2027_01_pkey;
+
+
+--
+-- Name: approval_requests trg_approvals_row_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_approvals_row_audit AFTER INSERT OR DELETE OR UPDATE ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION public.fn_record_row_audit();
+
+
+--
 -- Name: audit_logs trg_audit_logs_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1764,6 +3617,36 @@ CREATE TRIGGER trg_audit_logs_immutable BEFORE DELETE OR UPDATE ON public.audit_
 --
 
 CREATE TRIGGER trg_payments_auto_status BEFORE INSERT OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.fn_sync_payment_status();
+
+
+--
+-- Name: payments trg_payments_row_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_payments_row_audit AFTER INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.fn_record_row_audit();
+
+
+--
+-- Name: products trg_products_row_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_products_row_audit AFTER INSERT OR DELETE OR UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION public.fn_record_row_audit();
+
+
+--
+-- Name: access_reviews access_reviews_reviewer_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.access_reviews
+    ADD CONSTRAINT access_reviews_reviewer_id_foreign FOREIGN KEY (reviewer_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: accounting_periods accounting_periods_closed_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.accounting_periods
+    ADD CONSTRAINT accounting_periods_closed_by_foreign FOREIGN KEY (closed_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 
 --
@@ -1815,11 +3698,67 @@ ALTER TABLE ONLY public.audit_logs
 
 
 --
+-- Name: external_identities external_identities_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.external_identities
+    ADD CONSTRAINT external_identities_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: idempotency_keys idempotency_keys_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.idempotency_keys
+    ADD CONSTRAINT idempotency_keys_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: payments payments_warehouse_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_warehouse_id_foreign FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: permission_change_requests permission_change_requests_requested_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permission_change_requests
+    ADD CONSTRAINT permission_change_requests_requested_by_foreign FOREIGN KEY (requested_by) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: permission_change_requests permission_change_requests_reviewed_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permission_change_requests
+    ADD CONSTRAINT permission_change_requests_reviewed_by_foreign FOREIGN KEY (reviewed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: permission_change_requests permission_change_requests_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.permission_change_requests
+    ADD CONSTRAINT permission_change_requests_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: product_versions product_versions_changed_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_versions
+    ADD CONSTRAINT product_versions_changed_by_foreign FOREIGN KEY (changed_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: product_versions product_versions_product_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_versions
+    ADD CONSTRAINT product_versions_product_id_foreign FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
 
 
 --
@@ -1855,8 +3794,56 @@ ALTER TABLE ONLY public.stock_movements
 
 
 --
+-- Name: stock_reservations stock_reservations_product_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_reservations
+    ADD CONSTRAINT stock_reservations_product_id_foreign FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+
+--
+-- Name: stock_reservations stock_reservations_reserved_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stock_reservations
+    ADD CONSTRAINT stock_reservations_reserved_by_foreign FOREIGN KEY (reserved_by) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: temporary_permissions temporary_permissions_granted_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.temporary_permissions
+    ADD CONSTRAINT temporary_permissions_granted_by_foreign FOREIGN KEY (granted_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: temporary_permissions temporary_permissions_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.temporary_permissions
+    ADD CONSTRAINT temporary_permissions_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: trusted_devices trusted_devices_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.trusted_devices
+    ADD CONSTRAINT trusted_devices_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: user_favorites user_favorites_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.user_favorites
+    ADD CONSTRAINT user_favorites_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
-\unrestrict jWpbKujUhHLcDBYlYhGOEpG1Hs4vqtfarZcxhZZlUhX7iknW8jtanbkbJiJ2qHj
+\unrestrict sRDszNl4UMQ2kEOfVoVNIPUR6kjslKBh40cliWa9SOL1EyQu0nnTy5Url6www9d
 

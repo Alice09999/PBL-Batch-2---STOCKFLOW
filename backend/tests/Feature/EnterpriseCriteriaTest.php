@@ -555,4 +555,254 @@ class EnterpriseCriteriaTest extends TestCase
 
         $this->assertSame(0, $purchasing->fresh()->tokens()->count());
     }
+
+    public function test_advanced_pbd_logic_idempotency_period_lock_import_and_exports(): void
+    {
+        // 1. PostgreSQL function, OUT procedure, CURSOR procedure, row audit trigger, SAVEPOINT, FTS
+        $validSku = DB::selectOne("SELECT fn_validate_sku_code('SKU-123') AS ok");
+        $this->assertTrue((bool) $validSku->ok);
+        $invalidSku = DB::selectOne("SELECT fn_validate_sku_code('BAD') AS ok");
+        $this->assertFalse((bool) $invalidSku->ok);
+
+        $kpi = DB::selectOne("CALL sp_get_warehouse_kpi_out('cikarang', NULL, NULL, NULL)");
+        $this->assertGreaterThan(0, (int) $kpi->o_sku_count);
+
+        DB::statement('CALL sp_refresh_daily_summary_cursor()');
+        $this->assertGreaterThanOrEqual(4, DB::table('daily_stock_summaries')->count());
+
+        // SAVEPOINT nested transaction test
+        DB::transaction(function () {
+            DB::statement('SAVEPOINT sp_test_nested');
+            DB::table('accounting_periods')->insert([
+                'period_ym' => '2099-01',
+                'is_closed' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::statement('ROLLBACK TO SAVEPOINT sp_test_nested');
+        });
+        $this->assertDatabaseMissing('accounting_periods', ['period_ym' => '2099-01']);
+
+        // 2. Super Admin triggers row audit & CSV bulk import + FTS search
+        $admin = User::where('role', 'super_admin')->firstOrFail();
+        \Laravel\Sanctum\Sanctum::actingAs($admin);
+
+        $csv = "sku,name,category,warehouse_id,stock_qty,min_stock,unit,unit_price,supplier_name\n"
+             . "SKU-998,Beras Premium Uji,Sembako,cikarang,40,10,Karung,150000,PT Pangan\n"
+             . "SKU-999,,Sembako,cikarang,-1,10,Karung,150000,PT Pangan";
+
+        $this->postJson('/api/products/import', ['csv_text' => $csv])
+            ->assertOk()
+            ->assertJsonPath('imported', 1)
+            ->assertJsonPath('error_count', 1);
+
+        $this->assertGreaterThan(0, DB::table('entity_audit_triggers')->where('table_name', 'products')->count());
+
+        $this->getJson('/api/products?search=Beras+Premium')
+            ->assertOk()
+            ->assertJsonFragment(['sku' => 'SKU-998']);
+
+        // 3. Idempotency-Key + Attachment + Webhook queue + Period Closing
+        $purchasing = User::where('role', 'purchasing')->firstOrFail();
+        \Laravel\Sanctum\Sanctum::actingAs($purchasing);
+
+        $idemKey = 'test-idem-' . uniqid();
+        $first = $this->withHeader('Idempotency-Key', $idemKey)
+            ->postJson('/api/approvals', [
+                'type' => 'po',
+                'title' => 'PO Idempotent Uji',
+                'partner_name' => 'PT Mitra',
+                'warehouse_id' => 'cikarang',
+                'amount' => 1000000,
+                'units' => 10,
+            ])->assertCreated()->json();
+
+        $replay = $this->withHeader('Idempotency-Key', $idemKey)
+            ->postJson('/api/approvals', [
+                'type' => 'po',
+                'title' => 'PO Idempotent Uji',
+                'partner_name' => 'PT Mitra',
+                'warehouse_id' => 'cikarang',
+                'amount' => 1000000,
+                'units' => 10,
+            ])->assertCreated()->json();
+
+        $this->assertSame($first['id'], $replay['id']);
+        $this->assertTrue($replay['idempotent_replay']);
+
+        $fakePdf = \Illuminate\Http\UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf');
+        $this->post('/api/approvals/' . $first['id'] . '/attachment', ['attachment' => $fakePdf])
+            ->assertOk()
+            ->assertJsonStructure(['attachment_name', 'message']);
+
+        // Owner approves -> dispatches DispatchWebhookJob
+        $owner = User::where('role', 'owner')->firstOrFail();
+        \Laravel\Sanctum\Sanctum::actingAs($owner);
+        $this->postJson('/api/approvals/' . $first['id'] . '/approve', ['review_note' => 'OK'])
+            ->assertOk();
+        $this->assertGreaterThan(0, DB::table('webhook_logs')->where('event_type', 'approval.approved')->count());
+
+        // Close current accounting period blocks new approvals, reopen allows again
+        $finance = User::where('role', 'finance')->firstOrFail();
+        \Laravel\Sanctum\Sanctum::actingAs($finance);
+        $ym = now()->format('Y-m');
+        $this->postJson('/api/periods/close', ['period_ym' => $ym])->assertOk();
+        \Laravel\Sanctum\Sanctum::actingAs($purchasing);
+        $this->postJson('/api/approvals', [
+            'type' => 'po',
+            'title' => 'PO Saat Tutup',
+            'partner_name' => 'PT Mitra',
+            'warehouse_id' => 'cikarang',
+            'amount' => 500000,
+            'units' => 5,
+        ])->assertStatus(422);
+
+        \Laravel\Sanctum\Sanctum::actingAs($finance);
+        $this->postJson("/api/periods/{$ym}/reopen")->assertOk();
+
+        // 4. Favorites, Notifications read/prefs, My Data Export
+        $fav = $this->postJson('/api/reports/favorites', [
+            'name' => 'Rekap Bulanan',
+            'filters' => ['scope' => 'executive'],
+        ])->assertCreated()->json();
+        $this->getJson('/api/reports/favorites')->assertOk()->assertJsonFragment(['name' => 'Rekap Bulanan']);
+        $this->deleteJson('/api/reports/favorites/' . $fav['id'])->assertOk();
+
+        $this->postJson('/api/notifications/read')->assertOk();
+        $this->postJson('/api/notifications/preferences', [
+            'approvals' => true,
+            'low_stock' => false,
+            'overdue' => true,
+        ])->assertOk();
+
+        $this->getJson('/api/auth/my-data-export')
+            ->assertOk()
+            ->assertJsonStructure(['exported_at_utc', 'profile', 'api_tokens', 'recent_activity_logs']);
+    }
+
+    public function test_zero_gap_features_end_to_end(): void
+    {
+        // 1. Magic Link + Trusted Devices + External Identities + Email Verification + Encrypted Note
+        $sales = User::where('role', 'sales')->firstOrFail();
+        $magic = $this->postJson('/api/auth/magic-link', ['email' => $sales->email])
+            ->assertOk()
+            ->assertJsonStructure(['message', 'dev_magic_token'])
+            ->json();
+
+        $magicLogin = $this->postJson('/api/auth/magic-login', [
+            'email' => $sales->email,
+            'token' => $magic['dev_magic_token'],
+        ])->assertOk()->assertJsonStructure(['token', 'user'])->json();
+
+        $this->withHeader('Authorization', 'Bearer ' . $magicLogin['token'])
+            ->postJson('/api/auth/verify-email')
+            ->assertOk()
+            ->assertJsonStructure(['email_verified_at']);
+
+        \Laravel\Sanctum\Sanctum::actingAs($sales);
+        $dev = $this->postJson('/api/auth/trusted-devices', ['device_name' => 'Laptop Lab MI'])
+            ->assertCreated()->json();
+        $this->getJson('/api/auth/trusted-devices')->assertOk()->assertJsonFragment(['device_name' => 'Laptop Lab MI']);
+        $this->deleteJson('/api/auth/trusted-devices/' . $dev['id'])->assertOk();
+
+        $ext = $this->postJson('/api/auth/external-identities', [
+            'provider' => 'sso_local',
+            'provider_user_id' => 'polinela-001',
+            'provider_email' => $sales->email,
+        ])->assertCreated()->json();
+        $this->getJson('/api/auth/external-identities')->assertOk()->assertJsonFragment(['provider_user_id' => 'polinela-001']);
+        $this->deleteJson('/api/auth/external-identities/' . $ext['id'])->assertOk();
+
+        $this->postJson('/api/auth/encrypted-note', ['note' => 'NIK-1871010101010001'])
+            ->assertOk()
+            ->assertJsonPath('stored_encrypted', true)
+            ->assertJsonPath('decrypted_preview', 'NIK-1871010101010001');
+
+        // 2. Governance: Hierarchy, Temp Permissions, Role Change Maker-Checker, Access Reviews, Outbox, Monitoring
+        $admin = User::where('role', 'super_admin')->firstOrFail();
+        \Laravel\Sanctum\Sanctum::actingAs($admin);
+
+        $this->getJson('/api/governance/role-hierarchy')->assertOk()->assertJsonStructure(['hierarchy', 'matrix']);
+        $this->postJson('/api/governance/temporary-permissions', [
+            'user_id' => $sales->id,
+            'module' => 'laporan',
+            'access_level' => 'view',
+            'hours' => 24,
+        ])->assertCreated();
+
+        $rc = $this->postJson('/api/governance/role-changes', [
+            'user_id' => $sales->id,
+            'requested_role' => 'finance',
+            'reason' => 'Rotasi tugas sementara',
+        ])->assertCreated()->json();
+
+        // Maker-Checker blocks self-review
+        $this->postJson('/api/governance/role-changes/' . $rc['id'] . '/review', ['approve' => true])
+            ->assertStatus(422);
+
+        $this->postJson('/api/governance/access-reviews', ['notes' => 'Audit RBAC Q4'])
+            ->assertCreated();
+        $this->getJson('/api/governance/access-reviews')->assertOk();
+        $this->postJson('/api/governance/email-outbox', [
+            'recipient' => 'audit@stockflow.id',
+            'subject' => 'Notifikasi Audit',
+            'body' => 'Laporan audit siap.',
+        ])->assertCreated();
+        $this->getJson('/api/governance/monitoring')
+            ->assertOk()
+            ->assertJsonStructure(['error_logs', 'slow_queries', 'email_outbox', 'audit_archive_count']);
+
+        // 3. Master Data: References, Versioning + Restore, Recursive Warehouse Hierarchy
+        $this->getJson('/api/products/references')->assertOk()->assertJsonStructure(['categories', 'units']);
+        $this->getJson('/api/warehouses/hierarchy')->assertOk()->assertJsonStructure(['hierarchy']);
+
+        $prod = \App\Models\Product::firstOrFail();
+        $origName = $prod->name;
+        $this->putJson("/api/products/{$prod->id}", ['name' => 'Produk Versi Baru'])
+            ->assertOk()
+            ->assertJsonPath('saved_version', 1);
+        $this->getJson("/api/products/{$prod->id}/versions")->assertOk();
+        $this->postJson("/api/products/{$prod->id}/versions/1/restore")
+            ->assertOk()
+            ->assertJsonPath('product.name', $origName);
+
+        // 4. Reports Window Analytics + AI Classification + AI Human-in-the-Loop + API v1 + Partitioned Table + Commands
+        $this->getJson('/api/reports/window-analytics')->assertOk()->assertJsonStructure(['requested_by_masked', 'window_rows']);
+        $this->postJson('/api/ai/classify-product', ['product_name' => 'Air Mineral Botol', 'corrected_category' => 'Minuman Kemasan'])
+            ->assertOk()
+            ->assertJsonPath('human_corrected', true);
+        $this->postJson('/api/ai/propose-restock', ['confirm_create' => false])
+            ->assertOk()
+            ->assertJsonPath('status', 'awaiting_human_approval');
+
+        $this->getJson('/api/v1/health')->assertOk()->assertJsonPath('api_version', 'v1');
+        $this->getJson('/api/public-holidays')->assertOk()->assertJsonStructure(['source', 'holidays']);
+
+        DB::table('activity_metrics_partitioned')->insert([
+            'metric_date' => '2026-12-18',
+            'module' => 'dashboard',
+            'hit_count' => 1,
+        ]);
+        $this->assertGreaterThan(0, DB::table('activity_metrics_partitioned')->count());
+
+        $this->artisan('stockflow:archive-logs', ['--days' => 0])->assertExitCode(0);
+        $this->artisan('stockflow:rotate-keys', ['--days' => 30])->assertExitCode(0);
+
+        // 5. Temporary Stock Reservations (101) & Configurable Discounts (102)
+        $resv = $this->postJson('/api/stock-reservations', [
+            'product_id' => $prod->id,
+            'qty' => 2,
+            'minutes' => 30,
+            'notes' => 'Hold pesanan B2B',
+        ])->assertCreated()->json();
+
+        $this->getJson('/api/stock-reservations')->assertOk()->assertJsonFragment(['id' => $resv['id']]);
+        $this->postJson('/api/stock-reservations/' . $resv['id'] . '/release')->assertOk()->assertJsonPath('status', 'released');
+
+        $this->getJson('/api/discounts')->assertOk()->assertJsonFragment(['code' => 'GROSIR5']);
+        $this->postJson('/api/discounts/preview', ['code' => 'GROSIR5', 'amount' => 20000000])
+            ->assertOk()
+            ->assertJsonPath('discount_amount', 1000000)
+            ->assertJsonPath('final_amount', 19000000);
+    }
 }

@@ -248,4 +248,70 @@ class AiAssistantController extends Controller
 
         return implode("\n", $lines);
     }
+
+    public function classifyProduct(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'product_name' => ['required', 'string', 'max:180'],
+            'corrected_category' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $name = mb_strtolower($validated['product_name']);
+        $suggested = str_contains($name, 'air') || str_contains($name, 'teh') || str_contains($name, 'kopi')
+            ? 'Minuman Kemasan'
+            : (str_contains($name, 'beras') || str_contains($name, 'minyak') || str_contains($name, 'gula')
+                ? 'Sembako & Bahan Pokok'
+                : 'Makanan Ringan');
+
+        $finalCategory = $validated['corrected_category'] ?? $suggested;
+        AuditLogger::record('ai.classify_product', 'ai', $request->user(), 'AiClassification', null, [
+            'suggested' => $suggested,
+            'final_category' => $finalCategory,
+            'human_corrected' => isset($validated['corrected_category']),
+        ], $request);
+
+        return response()->json([
+            'suggested_category' => $suggested,
+            'final_category' => $finalCategory,
+            'human_corrected' => isset($validated['corrected_category']),
+        ]);
+    }
+
+    public function proposeRestockAction(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['confirm_create' => ['sometimes', 'boolean']]);
+        $lowSku = Product::query()->whereColumn('stock_qty', '<=', 'min_stock')->orderBy('stock_qty')->first();
+
+        if (!$lowSku) {
+            return response()->json(['message' => 'Semua stok aman, tidak ada usulan restock.']);
+        }
+
+        $proposal = [
+            'type' => 'po',
+            'title' => "Usulan AI Restock {$lowSku->name}",
+            'partner_name' => $lowSku->supplier_name ?: 'Supplier Utama',
+            'warehouse_id' => $lowSku->warehouse_id,
+            'units' => max(10, $lowSku->min_stock * 2),
+            'amount' => max(10, $lowSku->min_stock * 2) * (float) $lowSku->unit_price,
+            'requires_human_confirmation' => true,
+        ];
+
+        if (!($validated['confirm_create'] ?? false)) {
+            return response()->json(['status' => 'awaiting_human_approval', 'proposal' => $proposal]);
+        }
+
+        $draft = ApprovalRequest::create([
+            'code' => 'PO-AI-' . strtoupper(substr(uniqid(), -5)),
+            'type' => 'po',
+            'title' => $proposal['title'],
+            'partner_name' => $proposal['partner_name'],
+            'warehouse_id' => $proposal['warehouse_id'],
+            'amount' => $proposal['amount'],
+            'units' => $proposal['units'],
+            'status' => ApprovalRequest::STATUS_DRAFT,
+            'requested_by' => $request->user()->id,
+        ]);
+
+        return response()->json(['status' => 'created_draft', 'approval' => $draft], 201);
+    }
 }

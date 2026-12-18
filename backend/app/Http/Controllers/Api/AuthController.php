@@ -10,6 +10,7 @@ use App\Support\RbacMatrix;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -424,6 +425,214 @@ class AuthController extends Controller
                 ? 'Verifikasi 2 Langkah (2FA OTP) diaktifkan untuk akun Anda.'
                 : 'Verifikasi 2 Langkah (2FA OTP) dinonaktifkan.',
         ]);
+    }
+
+    public function myDataExport(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $loginLogs = AuditLog::query()
+            ->where('actor_id', $user->id)
+            ->orderByDesc('sequence_no')
+            ->limit(50)
+            ->get(['sequence_no', 'event_type', 'module', 'ip_address', 'created_at']);
+
+        $comments = DB::table('approval_comments')
+            ->where('user_id', $user->id)
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get(['id', 'approval_request_id', 'comment', 'created_at']);
+
+        $tokens = $user->tokens()
+            ->get(['id', 'name', 'last_used_at', 'expires_at', 'created_at']);
+
+        AuditLogger::record('auth.my_data_exported', 'keamanan', $user, 'User', $user->id, [], $request);
+
+        return response()->json([
+            'exported_at_utc' => now('UTC')->toIso8601String(),
+            'profile' => $this->serializeUser($user),
+            'api_tokens' => $tokens,
+            'recent_activity_logs' => $loginLogs,
+            'approval_comments' => $comments,
+        ]);
+    }
+
+    public function sendMagicLink(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['email' => ['required', 'email']]);
+        $email = strtolower(trim($validated['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->where('is_active', true)->first();
+
+        $rawToken = Str::random(40);
+        if ($user) {
+            DB::table('magic_link_tokens')->insert([
+                'email' => $user->email,
+                'token_hash' => hash('sha256', $rawToken),
+                'expires_at' => now()->addMinutes(15),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            AuditLogger::record('auth.magic_link_sent', 'auth', $user, 'User', $user->id, [], $request);
+        }
+
+        return response()->json([
+            'message' => 'Jika email terdaftar, tautan masuk sekali pakai telah dibuat.',
+            'dev_magic_token' => ($user && app()->environment('local', 'testing')) ? $rawToken : null,
+        ]);
+    }
+
+    public function loginWithMagicLink(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $record = DB::table('magic_link_tokens')
+            ->where('email', $email)
+            ->where('token_hash', hash('sha256', $validated['token']))
+            ->whereNull('used_at')
+            ->where('expires_at', '>', now())
+            ->first();
+
+        $user = $record ? User::whereRaw('LOWER(email) = ?', [$email])->where('is_active', true)->first() : null;
+        if (!$user || !$record) {
+            return response()->json(['message' => 'Tautan masuk tidak valid atau kedaluwarsa.'], 422);
+        }
+
+        DB::table('magic_link_tokens')->where('id', $record->id)->update(['used_at' => now(), 'updated_at' => now()]);
+        $user->forceFill(['last_login_at' => now(), 'email_verified_at' => $user->email_verified_at ?? now()])->save();
+
+        DB::table('trusted_devices')->insert([
+            'user_id' => $user->id,
+            'device_name' => Str::limit((string) ($request->userAgent() ?: 'Web Browser'), 110, ''),
+            'ip_address' => $request->ip(),
+            'last_seen_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $token = $user->createToken('stockflow-magic', ['role:' . $user->role], now()->addHours(12))->plainTextToken;
+        AuditLogger::record('auth.magic_login.success', 'auth', $user, 'User', $user->id, [], $request);
+
+        return response()->json(['token' => $token, 'user' => $this->serializeUser($user)]);
+    }
+
+    public function verifyEmail(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill(['email_verified_at' => now()])->save();
+        AuditLogger::record('auth.email_verified', 'auth', $user, 'User', $user->id, [], $request);
+
+        return response()->json(['email_verified_at' => $user->email_verified_at?->toIso8601String()]);
+    }
+
+    public function trustedDevices(Request $request): JsonResponse
+    {
+        $devices = DB::table('trusted_devices')
+            ->where('user_id', $request->user()->id)
+            ->whereNull('revoked_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return response()->json(['devices' => $devices]);
+    }
+
+    public function registerTrustedDevice(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['device_name' => ['required', 'string', 'max:120']]);
+        $id = DB::table('trusted_devices')->insertGetId([
+            'user_id' => $request->user()->id,
+            'device_name' => $validated['device_name'],
+            'ip_address' => $request->ip(),
+            'last_seen_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json(['id' => $id, 'device_name' => $validated['device_name']], 201);
+    }
+
+    public function revokeTrustedDevice(Request $request, int $id): JsonResponse
+    {
+        DB::table('trusted_devices')
+            ->where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->update(['revoked_at' => now(), 'updated_at' => now()]);
+
+        return response()->json(['message' => 'Perangkat tepercaya dicabut.']);
+    }
+
+    public function externalIdentities(Request $request): JsonResponse
+    {
+        $items = DB::table('external_identities')
+            ->where('user_id', $request->user()->id)
+            ->get(['id', 'provider', 'provider_user_id', 'provider_email', 'created_at']);
+
+        return response()->json(['identities' => $items]);
+    }
+
+    public function linkExternalIdentity(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'provider' => ['required', 'in:sso_local,google_sim,github_sim'],
+            'provider_user_id' => ['required', 'string', 'max:120'],
+            'provider_email' => ['required', 'email'],
+        ]);
+
+        $id = DB::table('external_identities')->insertGetId([
+            'user_id' => $request->user()->id,
+            'provider' => $validated['provider'],
+            'provider_user_id' => $validated['provider_user_id'],
+            'provider_email' => strtolower($validated['provider_email']),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        AuditLogger::record('auth.external_linked', 'auth', $request->user(), 'ExternalIdentity', $id, $validated, $request);
+
+        return response()->json(['id' => $id, 'provider' => $validated['provider']], 201);
+    }
+
+    public function unlinkExternalIdentity(Request $request, int $id): JsonResponse
+    {
+        DB::table('external_identities')->where('id', $id)->where('user_id', $request->user()->id)->delete();
+
+        return response()->json(['message' => 'Tautan identitas eksternal dilepas.']);
+    }
+
+    public function updateEncryptedNote(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['note' => ['required', 'string', 'max:500']]);
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill(['encrypted_identity_note' => Crypt::encryptString($validated['note'])])->save();
+
+        return response()->json([
+            'stored_encrypted' => true,
+            'decrypted_preview' => Crypt::decryptString((string) $user->encrypted_identity_note),
+        ]);
+    }
+
+    public function deleteMyAccount(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $anonEmail = 'deleted_' . $user->id . '_' . time() . '@anonymized.local';
+        $user->tokens()->delete();
+        $user->forceFill([
+            'name' => 'Pengguna Terhapus #' . $user->id,
+            'email' => $anonEmail,
+            'is_active' => false,
+            'encrypted_identity_note' => null,
+        ])->save();
+
+        AuditLogger::record('auth.account_anonymized', 'keamanan', $user, 'User', $user->id, [], $request);
+
+        return response()->json(['message' => 'Akun dinonaktifkan dan data pribadi dianonimkan.']);
     }
 
     /**

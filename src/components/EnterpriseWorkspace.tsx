@@ -114,6 +114,16 @@ export const EnterpriseWorkspace: React.FC<EnterpriseWorkspaceProps> = ({
   >([]);
   const [newComment, setNewComment] = useState('');
 
+  // Bulk CSV import, Accounting Periods, Report Favorites
+  const [importOpen, setImportOpen] = useState(false);
+  const [csvText, setCsvText] = useState(
+    'sku,name,category,warehouse_id,stock_qty,min_stock,unit,unit_price,supplier_name\nSKU-901,Minyak Goreng 2L,Sembako,cikarang,50,15,Karton,240000,PT Sinar Mas'
+  );
+  const [periods, setPeriods] = useState<Array<{ id: number; period_ym: string; is_closed: boolean; closed_at: string | null }>>([]);
+  const [periodYm, setPeriodYm] = useState(() => new Date().toISOString().slice(0, 7));
+  const [favorites, setFavorites] = useState<Array<{ id: number; name: string; filters: Record<string, string> }>>([]);
+  const [favName, setFavName] = useState('');
+
   // Suppliers & Customers state
   const [suppliers, setSuppliers] = useState<ApiSupplier[]>([]);
   const [customers, setCustomers] = useState<ApiCustomer[]>([]);
@@ -398,7 +408,58 @@ export const EnterpriseWorkspace: React.FC<EnterpriseWorkspaceProps> = ({
               />
               <span>Tampilkan Arsip Terhapus (Soft-Deleted)</span>
             </label>
+
+            {apiUser.permissions.produk === 'full' && (
+              <button
+                type="button"
+                onClick={() => setImportOpen((v) => !v)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Impor Massal CSV</span>
+              </button>
+            )}
           </div>
+
+          {importOpen && apiUser.permissions.produk === 'full' && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-slate-900">
+                  Impor Massal Produk via CSV (Validasi Otomatis Per Baris)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setImportOpen(false)}
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                >
+                  Tutup
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                value={csvText}
+                onChange={(e) => setCsvText(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-[11px]"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  setError(null);
+                  setNotice(null);
+                  try {
+                    const res = await api.importProductsCsv(csvText);
+                    setNotice(res.message);
+                    if (res.imported > 0) loadData();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Gagal impor CSV');
+                  }
+                }}
+                className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+              >
+                Proses Impor CSV
+              </button>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
@@ -851,6 +912,37 @@ export const EnterpriseWorkspace: React.FC<EnterpriseWorkspaceProps> = ({
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
+                        {item.attachment_name ? (
+                          <button
+                            type="button"
+                            onClick={() => api.downloadApprovalAttachment(item.id, item.attachment_name || 'lampiran.pdf')}
+                            title={`Unduh Lampiran: ${item.attachment_name}`}
+                            className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
+                          >
+                            <HardDriveDownload className="h-3 w-3" /> Lampiran
+                          </button>
+                        ) : (
+                          <label className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                            <span>+ Lampiran</span>
+                            <input
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setError(null);
+                                try {
+                                  const res = await api.uploadApprovalAttachment(item.id, file);
+                                  setNotice(`${item.code}: ${res.message}`);
+                                  loadData();
+                                } catch (err) {
+                                  setError(err instanceof Error ? err.message : 'Gagal unggah lampiran');
+                                }
+                              }}
+                            />
+                          </label>
+                        )}
                         <button
                           type="button"
                           onClick={async () => {
@@ -1628,8 +1720,83 @@ export const EnterpriseWorkspace: React.FC<EnterpriseWorkspaceProps> = ({
                   <HardDriveDownload className="h-3.5 w-3.5" />
                   <span>Ekspor CSV</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <span>Cetak Dokumen</span>
+                </button>
               </div>
             </div>
+
+            {(apiUser.role === 'finance' || apiUser.role === 'owner' || apiUser.role === 'super_admin') && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-slate-600" />
+                  <span className="font-semibold text-slate-800">Penutupan Periode Akuntansi:</span>
+                  <input
+                    type="month"
+                    value={periodYm}
+                    onChange={(e) => setPeriodYm(e.target.value)}
+                    className="h-7 rounded border border-slate-200 bg-white px-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await api.closePeriod(periodYm);
+                        setNotice(res.message);
+                        const p = await api.getPeriods();
+                        setPeriods(p.periods);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Gagal menutup periode');
+                      }
+                    }}
+                    className="rounded bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
+                  >
+                    Tutup Periode
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const p = await api.getPeriods().catch(() => ({ periods: [] }));
+                      setPeriods(p.periods);
+                    }}
+                    className="rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
+                  >
+                    Cek Status
+                  </button>
+                </div>
+                {periods.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {periods.map((pr) => (
+                      <span
+                        key={pr.id}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          pr.is_closed ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {pr.period_ym}: {pr.is_closed ? 'Terkunci' : 'Terbuka'}
+                        {pr.is_closed && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await api.reopenPeriod(pr.period_ym);
+                              const p = await api.getPeriods();
+                              setPeriods(p.periods);
+                            }}
+                            className="underline ml-1"
+                          >
+                            Buka
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
@@ -1721,26 +1888,93 @@ export const EnterpriseWorkspace: React.FC<EnterpriseWorkspaceProps> = ({
                 Dihitung langsung dari PostgreSQL · Total Jejak Audit: {report.audit_total_records} catatan
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const header = 'Gudang,Kota,SKU,Total Unit,Nilai Stok (Rp),Stok Menipis\n';
-                const rows = report.warehouses
-                  .map((w) => `"${w.name}","${w.city}",${w.sku_count},${w.total_units},${w.stock_value},${w.low_stock_count}`)
-                  .join('\n');
-                const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `stockflow-executive-report-${new Date().toISOString().slice(0, 10)}.csv`;
-                a.click();
-                URL.revokeObjectURL(url);
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <span>Cetak Laporan</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const list = await api.getReportFavorites().catch(() => ({ favorites: [] }));
+                  setFavorites(list.favorites);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <span>Muat Favorit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const header = 'Gudang,Kota,SKU,Total Unit,Nilai Stok (Rp),Stok Menipis\n';
+                  const rows = report.warehouses
+                    .map((w) => `"${w.name}","${w.city}",${w.sku_count},${w.total_units},${w.stock_value},${w.low_stock_count}`)
+                    .join('\n');
+                  const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `stockflow-executive-report-${new Date().toISOString().slice(0, 10)}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+              >
+                <HardDriveDownload className="h-4 w-4" />
+                <span>Ekspor CSV Eksekutif</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!favName.trim()) return;
+                await api.saveReportFavorite(favName.trim(), { scope: 'executive', date: new Date().toISOString().slice(0, 10) });
+                setFavName('');
+                const list = await api.getReportFavorites();
+                setFavorites(list.favorites);
+                setNotice('Laporan favorit disimpan.');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+              className="flex items-center gap-2"
             >
-              <HardDriveDownload className="h-4 w-4" />
-              <span>Ekspor CSV Eksekutif</span>
-            </button>
+              <input
+                type="text"
+                value={favName}
+                onChange={(e) => setFavName(e.target.value)}
+                placeholder="Nama laporan favorit..."
+                className="h-8 rounded-lg border border-slate-200 px-2.5 text-xs"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-slate-900 px-3 h-8 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                Simpan Favorit
+              </button>
+            </form>
+            {favorites.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {favorites.map((f) => (
+                  <span key={f.id} className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-medium text-blue-800">
+                    {f.name}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.deleteReportFavorite(f.id);
+                        setFavorites((prev) => prev.filter((x) => x.id !== f.id));
+                      }}
+                      className="text-rose-600 font-bold"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5 overflow-x-auto">

@@ -25,6 +25,8 @@ class ApprovalRequest extends Model
         'units',
         'status',
         'notes',
+        'attachment_path',
+        'attachment_name',
         'requested_by',
         'submitted_at',
         'approved_by',

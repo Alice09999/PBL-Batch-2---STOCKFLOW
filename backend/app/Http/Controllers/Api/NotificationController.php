@@ -70,9 +70,57 @@ class NotificationController extends Controller
             }
         }
 
+        $readAt = $user->notifications_read_at;
+        $prefs = is_array($user->notification_prefs)
+            ? $user->notification_prefs
+            : (json_decode((string) ($user->notification_prefs ?? '{}'), true) ?: ['approvals' => true, 'low_stock' => true, 'overdue' => true]);
+
+        $filtered = array_values(array_filter($items, function ($item) use ($prefs) {
+            if ($item['id'] === 'pending-approvals' && !($prefs['approvals'] ?? true)) {
+                return false;
+            }
+            if ($item['id'] === 'low-stock' && !($prefs['low_stock'] ?? true)) {
+                return false;
+            }
+            if ($item['id'] === 'overdue-payments' && !($prefs['overdue'] ?? true)) {
+                return false;
+            }
+            return true;
+        }));
+
         return response()->json([
-            'count' => count($items),
-            'notifications' => $items,
+            'count' => count($filtered),
+            'unread' => $readAt === null || $readAt->lt(now()->subMinutes(15)),
+            'notifications_read_at' => $readAt?->toIso8601String(),
+            'preferences' => $prefs,
+            'notifications' => $filtered,
+        ]);
+    }
+
+    public function markRead(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill(['notifications_read_at' => now()])->save();
+
+        return response()->json(['message' => 'Notifikasi ditandai sudah dibaca.']);
+    }
+
+    public function updatePreferences(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'approvals' => ['required', 'boolean'],
+            'low_stock' => ['required', 'boolean'],
+            'overdue' => ['required', 'boolean'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill(['notification_prefs' => json_encode($validated)])->save();
+
+        return response()->json([
+            'preferences' => $validated,
+            'message' => 'Preferensi notifikasi berhasil disimpan.',
         ]);
     }
 }

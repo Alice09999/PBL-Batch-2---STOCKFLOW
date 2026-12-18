@@ -81,4 +81,102 @@ class ReportController extends Controller
 
         return response()->json($report);
     }
+
+    public function dailySummaries(): JsonResponse
+    {
+        $today = now()->toDateString();
+        $rows = DB::table('daily_stock_summaries')
+            ->where('summary_date', $today)
+            ->orderBy('warehouse_id')
+            ->get();
+
+        if ($rows->isEmpty() && DB::getDriverName() === 'pgsql') {
+            DB::statement('CALL sp_refresh_daily_summary_cursor()');
+            $rows = DB::table('daily_stock_summaries')
+                ->where('summary_date', $today)
+                ->orderBy('warehouse_id')
+                ->get();
+        }
+
+        return response()->json(['summary_date' => $today, 'summaries' => $rows]);
+    }
+
+    public function favorites(Request $request): JsonResponse
+    {
+        $items = DB::table('user_favorites')
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($row) {
+                $row->filters = json_decode((string) $row->filters_json, true);
+                return $row;
+            });
+
+        return response()->json(['favorites' => $items]);
+    }
+
+    public function saveFavorite(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'module' => ['sometimes', 'string', 'max:40'],
+            'filters' => ['required', 'array'],
+        ]);
+
+        $id = DB::table('user_favorites')->insertGetId([
+            'user_id' => $request->user()->id,
+            'name' => $validated['name'],
+            'module' => $validated['module'] ?? 'reports',
+            'filters_json' => json_encode($validated['filters']),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return response()->json(['id' => $id, 'name' => $validated['name']], 201);
+    }
+
+    public function deleteFavorite(Request $request, int $id): JsonResponse
+    {
+        $deleted = DB::table('user_favorites')
+            ->where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->delete();
+
+        if ($deleted === 0) {
+            return response()->json(['message' => 'Favorit tidak ditemukan.'], 404);
+        }
+
+        return response()->json(['message' => 'Favorit dihapus.']);
+    }
+
+    public function windowAnalytics(Request $request): JsonResponse
+    {
+        if (DB::getDriverName() === 'pgsql') {
+            $rows = DB::select(<<<'SQL'
+                SELECT
+                    warehouse_id,
+                    sku,
+                    name,
+                    (stock_qty * unit_price) AS asset_value,
+                    SUM(stock_qty * unit_price) OVER (PARTITION BY warehouse_id ORDER BY id) AS running_warehouse_value,
+                    LAG(stock_qty) OVER (PARTITION BY warehouse_id ORDER BY id) AS prev_sku_qty
+                FROM products
+                WHERE deleted_at IS NULL
+                ORDER BY warehouse_id, id
+                LIMIT 50
+            SQL);
+        } else {
+            $rows = [];
+        }
+
+        $user = $request->user();
+        $maskedEmail = $user->role === 'super_admin'
+            ? $user->email
+            : preg_replace('/(^.).*(@.*$)/', '$1***$2', $user->email);
+
+        return response()->json([
+            'requested_by_masked' => $maskedEmail,
+            'window_rows' => $rows,
+        ]);
+    }
 }

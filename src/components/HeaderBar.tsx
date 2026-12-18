@@ -34,6 +34,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   });
   const [notifications, setNotifications] = useState<ApiNotificationItem[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifUnread, setNotifUnread] = useState(true);
+  const [notifPrefs, setNotifPrefs] = useState({ approvals: true, low_stock: true, overdue: true });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [loginHistory, setLoginHistory] = useState<ApiLoginHistoryItem[]>([]);
   const [securityOpen, setSecurityOpen] = useState(false);
@@ -47,11 +49,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const [tokenName, setTokenName] = useState('');
   const [createdPlainToken, setCreatedPlainToken] = useState<string | null>(null);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [trustedDevices, setTrustedDevices] = useState<Array<{ id: number; device_name: string; ip_address: string | null }>>([]);
+  const [extIdentities, setExtIdentities] = useState<Array<{ id: number; provider: string; provider_email: string }>>([]);
 
   useEffect(() => {
     api
       .getNotifications()
-      .then((res) => setNotifications(res.notifications))
+      .then((res) => {
+        setNotifications(res.notifications);
+        setNotifUnread(res.unread ?? res.notifications.length > 0);
+        if (res.preferences) setNotifPrefs(res.preferences);
+      })
       .catch(() => {});
   }, [activeModule, activeEnterpriseTab]);
 
@@ -99,8 +107,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     if (next) {
       await loadTokens();
       try {
-        const meRes = await api.me();
+        const [meRes, devRes, extRes] = await Promise.all([
+          api.me(),
+          api.getTrustedDevices().catch(() => ({ devices: [] })),
+          api.getExternalIdentities().catch(() => ({ identities: [] })),
+        ]);
         setTwoFactorEnabled(Boolean(meRes.user.two_factor_enabled));
+        setTrustedDevices(devRes.devices);
+        setExtIdentities(extRes.identities);
       } catch {
         // ignore
       }
@@ -262,7 +276,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
         >
           <Bell className="h-4 w-4" />
-          {notifications.length > 0 && (
+          {notifications.length > 0 && notifUnread && (
             <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
               {notifications.length}
             </span>
@@ -319,9 +333,23 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         {/* Notifications Dropdown */}
         {notifOpen && (
           <div className="absolute right-0 top-11 z-40 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-lg space-y-2">
-            <p className="text-xs font-semibold text-slate-900">
-              {lang === 'en' ? 'Operational Notifications' : 'Notifikasi Operasional'}
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-900">
+                {lang === 'en' ? 'Operational Notifications' : 'Notifikasi Operasional'}
+              </p>
+              {notifications.length > 0 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.markNotificationsRead().catch(() => {});
+                    setNotifUnread(false);
+                  }}
+                  className="text-[10px] font-medium text-blue-700 hover:underline"
+                >
+                  Tandai dibaca
+                </button>
+              )}
+            </div>
             {notifications.length === 0 ? (
               <p className="text-xs text-slate-500 py-2">
                 {lang === 'en' ? 'No active alerts.' : 'Tidak ada peringatan aktif.'}
@@ -342,6 +370,33 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 </button>
               ))
             )}
+            <div className="border-t border-slate-100 pt-2 space-y-1">
+              <p className="text-[10px] font-semibold text-slate-500">Preferensi Notifikasi</p>
+              <div className="flex flex-wrap gap-2 text-[10px] text-slate-700">
+                {(
+                  [
+                    ['approvals', 'Persetujuan'],
+                    ['low_stock', 'Stok Menipis'],
+                    ['overdue', 'Faktur Tempo'],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <label key={k} className="inline-flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={notifPrefs[k]}
+                      onChange={async (e) => {
+                        const next = { ...notifPrefs, [k]: e.target.checked };
+                        setNotifPrefs(next);
+                        await api.updateNotificationPreferences(next).catch(() => {});
+                        const refreshed = await api.getNotifications().catch(() => null);
+                        if (refreshed) setNotifications(refreshed.notifications);
+                      }}
+                    />
+                    <span>{lbl}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -473,7 +528,42 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   </button>
                 </div>
 
-                <div className="border-t border-slate-100 pt-2">
+                <div className="border-t border-slate-100 pt-2 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] text-slate-600">
+                    <span>Perangkat Tepercaya: <strong>{trustedDevices.length}</strong> · Tautan SSO: <strong>{extIdentities.length}</strong></span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.registerTrustedDevice(navigator.userAgent.slice(0, 40) || 'Browser Utama').catch(() => {});
+                        const d = await api.getTrustedDevices().catch(() => ({ devices: [] }));
+                        setTrustedDevices(d.devices);
+                      }}
+                      className="text-blue-700 hover:underline font-medium"
+                    >
+                      + Tandai Perangkat Ini
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={secBusy}
+                    onClick={async () => {
+                      try {
+                        const data = await api.exportMyData();
+                        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `stockflow-data-pribadi-${currentUser.id}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    Unduh Data Pribadi Saya (JSON)
+                  </button>
                   <button
                     type="button"
                     disabled={secBusy}

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\DispatchWebhookJob;
 use App\Models\ApprovalComment;
 use App\Models\ApprovalRequest;
 use App\Models\User;
@@ -11,6 +12,8 @@ use App\Support\RbacMatrix;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ApprovalController extends Controller
@@ -71,6 +74,37 @@ class ApprovalController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+        $currentPeriod = now()->format('Y-m');
+        $isClosed = DB::table('accounting_periods')
+            ->where('period_ym', $currentPeriod)
+            ->where('is_closed', true)
+            ->exists();
+
+        if ($isClosed) {
+            return response()->json([
+                'message' => "Periode akuntansi {$currentPeriod} sudah ditutup. Pengajuan baru diblokir.",
+            ], 422);
+        }
+
+        $idempotencyKey = trim((string) $request->header('Idempotency-Key', ''));
+        if ($idempotencyKey !== '') {
+            $existing = DB::table('idempotency_keys')
+                ->where('key', $idempotencyKey)
+                ->where('user_id', $user->id)
+                ->where('endpoint', 'approvals.store')
+                ->where('expires_at', '>', now())
+                ->first();
+
+            if ($existing) {
+                $cachedPayload = json_decode((string) $existing->response_json, true) ?? [];
+                $cachedPayload['idempotent_replay'] = true;
+
+                return response()->json($cachedPayload, (int) $existing->status_code);
+            }
+        }
+
         $validated = $request->validate([
             'type' => ['required', 'in:po,transfer,retur'],
             'title' => ['required', 'string', 'max:200'],
@@ -80,10 +114,17 @@ class ApprovalController extends Controller
             'units' => ['required', 'integer', 'min:1'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'submit_now' => ['sometimes', 'boolean'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
         ]);
 
-        /** @var User $user */
-        $user = $request->user();
+        $attachmentPath = null;
+        $attachmentName = null;
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $attachmentPath = $file->store('attachments', 'local');
+            $attachmentName = Str::limit(preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName()), 150, '');
+        }
+
         $submitNow = (bool) ($validated['submit_now'] ?? true);
         $prefix = strtoupper($validated['type']);
         $code = sprintf('%s-%s-%s', $prefix, now()->format('Ym'), strtoupper(Str::random(5)));
@@ -97,6 +138,8 @@ class ApprovalController extends Controller
             'amount' => $validated['amount'],
             'units' => $validated['units'],
             'notes' => $validated['notes'] ?? null,
+            'attachment_path' => $attachmentPath,
+            'attachment_name' => $attachmentName,
             'status' => $submitNow ? ApprovalRequest::STATUS_PENDING : ApprovalRequest::STATUS_DRAFT,
             'requested_by' => $user->id,
             'submitted_at' => $submitNow ? now() : null,
@@ -114,7 +157,22 @@ class ApprovalController extends Controller
             $request
         );
 
-        return response()->json($approval->load(['warehouse', 'requester', 'approver']), 201);
+        $responseBody = $approval->load(['warehouse', 'requester', 'approver'])->toArray();
+
+        if ($idempotencyKey !== '') {
+            DB::table('idempotency_keys')->insertOrIgnore([
+                'key' => $idempotencyKey,
+                'user_id' => $user->id,
+                'endpoint' => 'approvals.store',
+                'status_code' => 201,
+                'response_json' => json_encode($responseBody),
+                'expires_at' => now()->addHours(24),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return response()->json($responseBody, 201);
     }
 
     public function submit(Request $request, ApprovalRequest $approval): JsonResponse
@@ -214,7 +272,58 @@ class ApprovalController extends Controller
             $request
         );
 
+        DispatchWebhookJob::dispatch(
+            $isApprove ? 'approval.approved' : 'approval.rejected',
+            [
+                'code' => $approval->code,
+                'type' => $approval->type,
+                'status' => $approval->status,
+                'amount' => $approval->amount,
+                'reviewed_by' => $user->email,
+            ]
+        );
+
         return response()->json($approval->load(['warehouse', 'requester', 'approver']));
+    }
+
+    public function uploadAttachment(Request $request, ApprovalRequest $approval): JsonResponse
+    {
+        $request->validate([
+            'attachment' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+        ]);
+
+        $file = $request->file('attachment');
+        $path = $file->store('attachments', 'local');
+        $safeName = Str::limit(preg_replace('/[^A-Za-z0-9._-]/', '_', $file->getClientOriginalName()), 150, '');
+
+        $approval->update([
+            'attachment_path' => $path,
+            'attachment_name' => $safeName,
+        ]);
+
+        AuditLogger::record(
+            'approval.attachment_uploaded',
+            $this->moduleForType($approval->type),
+            $request->user(),
+            'ApprovalRequest',
+            $approval->id,
+            ['code' => $approval->code, 'attachment_name' => $safeName],
+            $request
+        );
+
+        return response()->json([
+            'attachment_name' => $safeName,
+            'message' => 'Lampiran dokumen berhasil diunggah.',
+        ]);
+    }
+
+    public function downloadAttachment(ApprovalRequest $approval)
+    {
+        if (!$approval->attachment_path || !Storage::disk('local')->exists($approval->attachment_path)) {
+            return response()->json(['message' => 'Lampiran tidak ditemukan.'], 404);
+        }
+
+        return Storage::disk('local')->download($approval->attachment_path, $approval->attachment_name ?: 'lampiran.pdf');
     }
 
     public function comments(ApprovalRequest $approval): JsonResponse
